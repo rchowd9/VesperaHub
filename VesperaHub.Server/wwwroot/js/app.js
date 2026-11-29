@@ -1467,10 +1467,11 @@ $("search-input").addEventListener("keydown", (e) => {
 $("search-close").addEventListener("click", () => showSearchPanel(false));
 
 function showSearchPanel(show) {
-  $("search-panel").hidden = !show;
-  $("members-panel").hidden = show;
-  document.querySelector(".members").classList.toggle("show-search", show);
+  showDetailsPanel(show ? "search" : "members");
 }
+
+$("thread-close").addEventListener("click", () => showDetailsPanel("members"));
+$("pinned-close").addEventListener("click", () => showDetailsPanel("members"));
 
 function searchResult(m, query) {
   const key = keyOf(m);
@@ -1572,10 +1573,13 @@ document.addEventListener("keydown", (e) => {
 
 $("details-btn").addEventListener("click", () => {
   if (matchMedia("(max-width: 1100px)").matches) {
-    showSearchPanel(false);
-    document.querySelector(".members").classList.toggle("show-search");
+    if ($("pinned-panel").hidden && $("thread-panel").hidden && $("search-panel").hidden)
+      openPinnedMessages();
+    else
+      showDetailsPanel("members");
   } else {
-    document.querySelector(".members").hidden = !document.querySelector(".members").hidden;
+    if ($("pinned-panel").hidden) openPinnedMessages();
+    else showDetailsPanel("members");
   }
 });
 

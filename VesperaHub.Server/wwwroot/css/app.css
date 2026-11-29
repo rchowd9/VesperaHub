@@ -210,6 +210,14 @@ input:focus, textarea:focus { border-color: var(--accent); }
 .reply-ref span { overflow: hidden; text-overflow: ellipsis; }
 .reply-ref:hover span { color: var(--text); }
 
+.pinned-badge {
+  display: inline-block;
+  margin-top: 5px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
 .attachment { margin-top: 6px; }
 .attachment img {
   max-width: min(420px, 100%); max-height: 320px; border-radius: 8px; border: 1px solid var(--border);
