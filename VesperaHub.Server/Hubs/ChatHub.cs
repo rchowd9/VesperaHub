@@ -280,6 +280,72 @@ public class ChatHub(
         await Broadcast("MessageUpdated", await LoadDto(messageId));
     }
 
+    /// <summary>Toggles whether an accessible message is pinned in its conversation.</summary>
+    public async Task<MessageDto> TogglePin(long messageId)
+    {
+        var message = await FindAccessibleMessage(messageId);
+        if (message.DeletedAt is not null)
+            throw new HubException("You can't pin a deleted message.");
+
+        message.Pinned = !message.Pinned;
+        message.PinnedAt = message.Pinned ? DateTime.UtcNow : null;
+        await db.SaveChangesAsync();
+
+        var dto = await LoadDto(messageId);
+        await Broadcast("MessageUpdated", dto);
+        return dto;
+    }
+
+    /// <summary>Returns all pinned messages in a room or direct conversation.</summary>
+    public async Task<IReadOnlyList<MessageDto>> GetPinnedMessages(string conversation)
+    {
+        var conv = await ResolveConversation(conversation);
+        var messages = await MessageMapper.WithDetails(
+                ConversationMessages(conv).Where(m => m.Pinned && m.DeletedAt == null))
+            .OrderByDescending(m => m.PinnedAt)
+            .Take(100)
+            .ToListAsync();
+        return messages.Select(mapper.ToDto).ToList();
+    }
+
+    /// <summary>Returns a thread root and all replies in its conversation.</summary>
+    public async Task<IReadOnlyList<MessageDto>> GetThread(long messageId)
+    {
+        var message = await FindAccessibleMessage(messageId);
+        var conversationMessage = message;
+        long rootId = message.Id;
+
+        for (int depth = 0; depth < 100 && message.ReplyToId is long parentId; depth++)
+        {
+            rootId = parentId;
+            message = await db.Messages.AsNoTracking().FirstOrDefaultAsync(m => m.Id == parentId)
+                ?? throw new HubException("Thread not found.");
+        }
+
+        var conv = conversationMessage.RoomId is int roomId
+            ? new Conversation(await db.Rooms.AsNoTracking().FirstAsync(r => r.Id == roomId), null)
+            : new Conversation(null, await db.Users.AsNoTracking().FirstAsync(u =>
+                u.Id == (conversationMessage.SenderId == UserId
+                    ? conversationMessage.RecipientId!.Value
+                    : conversationMessage.SenderId)));
+
+        var all = await MessageMapper.WithDetails(ConversationMessages(conv)).ToListAsync();
+        var included = new HashSet<long> { rootId };
+        bool changed;
+        do
+        {
+            changed = false;
+            foreach (var candidate in all)
+                if (candidate.ReplyToId is long parentId && included.Contains(parentId) && included.Add(candidate.Id))
+                    changed = true;
+        } while (changed);
+
+        return all.Where(m => included.Contains(m.Id))
+            .OrderBy(m => m.Id)
+            .Select(mapper.ToDto)
+            .ToList();
+    }
+
     /// <summary>Tells the other side of a conversation that the caller started or stopped typing.</summary>
     public async Task Typing(string conversation, bool isTyping)
     {
