@@ -29,6 +29,7 @@ const state = {
   hasMore: false,
   loadingOlder: false,
   replyTo: null,            // MessageDto being replied to
+  threadId: null,
   attachment: null,         // uploaded AttachmentDto waiting to be sent
   attachmentPreview: null,  // object URL for the local preview
   uploading: false,
@@ -566,7 +567,7 @@ function buildMessage(m, prev) {
   if (m.replyTo && !m.deleted) {
     const ref = el("div", { className: "reply-ref", title: "Jump to message" },
       el("b", {}, m.replyTo.sender), el("span", {}, plainText(m.replyTo.snippet)));
-    ref.addEventListener("click", () => scrollToMessage(m.replyTo.id));
+    ref.addEventListener("click", () => openThread(m.replyTo.id));
     content.append(ref);
   }
 
@@ -592,6 +593,7 @@ function buildMessage(m, prev) {
     if (m.attachment) content.append(buildAttachment(m.attachment));
     if (m.reactions.length) content.append(buildReactions(m));
   }
+  if (m.pinned) content.append(el("div", { className: "pinned-badge" }, "📌 Pinned"));
 
   li.append(avatar, content);
   if (!m.deleted && state.editingId !== m.id) li.append(buildActions(m));
@@ -637,6 +639,8 @@ function buildActions(m) {
   };
   add("😊", "Add reaction", (b) => openReactionPicker(m.id, b));
   add("↩", "Reply", () => startReply(m));
+  add("🧵", "Open thread", () => openThread(m.id));
+  add(m.pinned ? "📌" : "📍", m.pinned ? "Unpin message" : "Pin message", () => togglePin(m.id));
   if (isMe(m.sender)) {
     add("✎", "Edit", () => startEdit(m.id));
     add("🗑", "Delete", () => deleteMessage(m));
