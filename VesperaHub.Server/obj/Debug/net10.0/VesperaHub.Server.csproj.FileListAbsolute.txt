@@ -97,6 +97,6 @@ C:\Users\Home\AppData\Local\Temp\claude\ce1f0615e418fd17\2e02871a-0925-4e97-98c3
 C:\Users\Home\AppData\Local\Temp\claude\ce1f0615e418fd17\2e02871a-0925-4e97-98c3-008d333123f1\scratchpad\build\VesperaHub.Server.dll
 C:\Users\Home\AppData\Local\Temp\claude\ce1f0615e418fd17\2e02871a-0925-4e97-98c3-008d333123f1\scratchpad\build\VesperaHub.Server.pdb
 C:\Users\Home\Downloads\VesperaHub\VesperaHub.Server\bin\Debug\net10.0\Microsoft.AspNetCore.Authentication.Google.dll
-C:\Users\Home\Downloads\VesperaHub\VesperaHub.Server\obj\Debug\net10.0\compressed\xj4wk99zds-{0}-h7ag0o5ucr-h7ag0o5ucr.gz
-C:\Users\Home\Downloads\VesperaHub\VesperaHub.Server\obj\Debug\net10.0\compressed\u3uyc9mmw9-{0}-6rflsxdcsx-6rflsxdcsx.gz
-C:\Users\Home\Downloads\VesperaHub\VesperaHub.Server\obj\Debug\net10.0\compressed\3i4lefikmd-{0}-905s0dvqug-905s0dvqug.gz
+C:\Users\Home\Downloads\VesperaHub\VesperaHub.Server\obj\Debug\net10.0\compressed\3i4lefikmd-{0}-urofjip0ga-urofjip0ga.gz
+C:\Users\Home\Downloads\VesperaHub\VesperaHub.Server\obj\Debug\net10.0\compressed\u3uyc9mmw9-{0}-yf0mez5jmx-yf0mez5jmx.gz
+C:\Users\Home\Downloads\VesperaHub\VesperaHub.Server\obj\Debug\net10.0\compressed\xj4wk99zds-{0}-i1oa5wlwjv-i1oa5wlwjv.gz
