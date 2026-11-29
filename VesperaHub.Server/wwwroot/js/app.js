@@ -737,6 +737,65 @@ async function deleteMessage(m) {
   catch (err) { appendNotice(hubError(err), true); }
 }
 
+async function togglePin(id) {
+  try { await state.connection.invoke("TogglePin", id); }
+  catch (err) { appendNotice(hubError(err), true); }
+}
+
+function showDetailsPanel(panel) {
+  $("members-panel").hidden = panel !== "members";
+  $("search-panel").hidden = panel !== "search";
+  $("thread-panel").hidden = panel !== "thread";
+  $("pinned-panel").hidden = panel !== "pinned";
+  document.querySelector(".members").classList.toggle("show-search",
+    panel === "search" || panel === "thread" || panel === "pinned");
+}
+
+async function openThread(id) {
+  state.threadId = id;
+  showDetailsPanel("thread");
+  $("thread-messages").replaceChildren(el("li", { className: "pad muted" }, "Loading thread…"));
+  try {
+    const messages = await state.connection.invoke("GetThread", id);
+    $("thread-messages").replaceChildren(...messages.map((m) => {
+      const button = el("button", { type: "button" },
+        el("b", {}, m.sender),
+        el("span", { className: "snippet" }, plainText(m.content) || (m.attachment ? "📎 Attachment" : "")));
+      button.addEventListener("click", () => {
+        showDetailsPanel("members");
+        scrollToMessage(m.id);
+      });
+      return el("li", {}, button);
+    }));
+  } catch (err) {
+    $("thread-messages").replaceChildren(el("li", { className: "pad muted" }, hubError(err)));
+  }
+}
+
+async function openPinnedMessages() {
+  showDetailsPanel("pinned");
+  $("pinned-messages").replaceChildren(el("li", { className: "pad muted" }, "Loading pinned messages…"));
+  try {
+    const messages = await state.connection.invoke("GetPinnedMessages", state.current);
+    if (!messages.length) {
+      $("pinned-messages").replaceChildren(el("li", { className: "pad muted" }, "No pinned messages."));
+      return;
+    }
+    $("pinned-messages").replaceChildren(...messages.map((m) => {
+      const button = el("button", { type: "button" },
+        el("b", {}, m.sender),
+        el("span", { className: "snippet" }, plainText(m.content) || (m.attachment ? "📎 Attachment" : "")));
+      button.addEventListener("click", () => {
+        showDetailsPanel("members");
+        scrollToMessage(m.id);
+      });
+      return el("li", {}, button);
+    }));
+  } catch (err) {
+    $("pinned-messages").replaceChildren(el("li", { className: "pad muted" }, hubError(err)));
+  }
+}
+
 /* ============================================================
    Composer: reply / attachment context bar
    ============================================================ */
