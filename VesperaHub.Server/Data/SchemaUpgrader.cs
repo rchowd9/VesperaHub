@@ -94,6 +94,8 @@ public static class SchemaUpgrader
         {
             ("EditedAt", """ALTER TABLE "Messages" ADD COLUMN "EditedAt" TEXT NULL"""),
             ("DeletedAt", """ALTER TABLE "Messages" ADD COLUMN "DeletedAt" TEXT NULL"""),
+            ("Pinned", """ALTER TABLE "Messages" ADD COLUMN "Pinned" INTEGER NOT NULL DEFAULT 0"""),
+            ("PinnedAt", """ALTER TABLE "Messages" ADD COLUMN "PinnedAt" TEXT NULL"""),
             ("ReplyToId", """ALTER TABLE "Messages" ADD COLUMN "ReplyToId" INTEGER NULL REFERENCES "Messages" ("Id")"""),
             ("AttachmentId", """ALTER TABLE "Messages" ADD COLUMN "AttachmentId" TEXT NULL REFERENCES "Attachments" ("Id")"""),
         };

@@ -31,6 +31,7 @@ public record MessageDto(
     DateTime SentAt,
     DateTime? EditedAt,
     bool Deleted,
+    bool Pinned,
     ReplyPreviewDto? ReplyTo,
     AttachmentDto? Attachment,
     IReadOnlyList<ReactionDto> Reactions);

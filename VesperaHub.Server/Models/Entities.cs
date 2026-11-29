@@ -55,6 +55,8 @@ public class Message
     public DateTime SentAt { get; set; }
     public DateTime? EditedAt { get; set; }
     public DateTime? DeletedAt { get; set; }
+    public bool Pinned { get; set; }
+    public DateTime? PinnedAt { get; set; }
 
     public long? ReplyToId { get; set; }
     public Message? ReplyTo { get; set; }

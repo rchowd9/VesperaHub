@@ -49,6 +49,7 @@ public sealed class MessageMapper(EncryptionService crypto)
             AsUtc(m.SentAt),
             m.EditedAt is { } edited ? AsUtc(edited) : null,
             deleted,
+            m.Pinned,
             reply,
             deleted || m.Attachment is null ? null : ToDto(m.Attachment),
             reactions);
