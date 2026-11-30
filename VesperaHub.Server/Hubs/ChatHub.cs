@@ -124,7 +124,7 @@ public class ChatHub(
             await BroadcastPresence(previous);
         await BroadcastPresence(room.Name);
 
-        var history = await LoadPage(new Conversation(room, null), beforeId: null);
+        var history = await LoadPage(new Conversation(room, null, null), beforeId: null);
         return new JoinRoomResult(room.Name, presence.UsersInRoom(room.Name), history);
     }
 
@@ -381,12 +381,24 @@ public class ChatHub(
     private async Task<Conversation> ResolveConversation(string key)
     {
         key ??= "";
+        if (key.StartsWith("voice:", StringComparison.Ordinal))
+        {
+            string[] parts = key.Split(':', 3);
+            if (parts.Length != 3 || string.IsNullOrWhiteSpace(parts[1]) || string.IsNullOrWhiteSpace(parts[2]))
+                throw new HubException("Unknown voice conversation.");
+            var voice = await db.VoiceChannels.AsNoTracking()
+                .Include(v => v.Room)
+                .FirstOrDefaultAsync(v => v.Room.Name == parts[1] && v.Name == parts[2])
+                ?? throw new HubException("Voice channel does not exist.");
+            return new Conversation(null, null, voice);
+        }
+
         if (key.StartsWith("room:", StringComparison.Ordinal))
         {
             string name = key[5..];
             var room = await db.Rooms.AsNoTracking().FirstOrDefaultAsync(r => r.Name == name)
                 ?? throw new HubException($"Room '{name}' does not exist.");
-            return new Conversation(room, null);
+            return new Conversation(room, null, null);
         }
 
         if (key.StartsWith("dm:", StringComparison.Ordinal))
@@ -396,7 +408,7 @@ public class ChatHub(
                 ?? throw new HubException($"User '{key[3..]}' does not exist.");
             if (user.Id == UserId)
                 throw new HubException("You can't send direct messages to yourself.");
-            return new Conversation(null, user);
+            return new Conversation(null, user, null);
         }
 
         throw new HubException("Unknown conversation.");
@@ -404,6 +416,9 @@ public class ChatHub(
 
     private IQueryable<Message> ConversationMessages(Conversation conv)
     {
+        if (conv.VoiceChannel is { } voice)
+            return db.Messages.Where(m => m.VoiceChannelId == voice.Id);
+
         if (conv.Room is { } room)
             return db.Messages.Where(m => m.RoomId == room.Id);
 
@@ -435,7 +450,7 @@ public class ChatHub(
     {
         int me = UserId;
         return await db.Messages.FirstOrDefaultAsync(m =>
-                   m.Id == id && (m.RoomId != null || m.SenderId == me || m.RecipientId == me))
+                   m.Id == id && (m.RoomId != null || m.VoiceChannelId != null || m.SenderId == me || m.RecipientId == me))
                ?? throw new HubException("Message not found.");
     }
 
@@ -449,9 +464,11 @@ public class ChatHub(
         return message;
     }
 
-    private Task Broadcast(string eventName, MessageDto dto) => dto.Room is not null
-        ? Clients.Group(RoomGroup(dto.Room)).SendAsync(eventName, dto)
-        : Clients.Users(dto.Sender, dto.Recipient!).SendAsync(eventName, dto);
+    private Task Broadcast(string eventName, MessageDto dto) => dto.VoiceChannel is not null
+        ? Clients.Group(VoiceGroup(dto.VoiceRoom!, dto.VoiceChannel)).SendAsync(eventName, dto)
+        : dto.Room is not null
+            ? Clients.Group(RoomGroup(dto.Room)).SendAsync(eventName, dto)
+            : Clients.Users(dto.Sender, dto.Recipient!).SendAsync(eventName, dto);
 
     private Task BroadcastPresence(string room) =>
         Clients.All.SendAsync("PresenceChanged", room, presence.UsersInRoom(room));
