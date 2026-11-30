@@ -1242,6 +1242,10 @@ async function createVoicePeer(connectionId, username, makeOffer) {
     if (pc.connectionState === "failed" || pc.connectionState === "closed") {
       state.voiceConnections.delete(connectionId);
       document.querySelector(`audio[data-voice-peer="${connectionId}"]`)?.remove();
+      document.querySelector(`video[data-voice-peer="${connectionId}"]`)?.remove();
+      if (!$("voice-video-grid").querySelector("video:not([data-local-camera])")) {
+        $("voice-video-grid").hidden = true;
+      }
     }
   };
   if (makeOffer) {

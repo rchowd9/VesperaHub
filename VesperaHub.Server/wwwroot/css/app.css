@@ -156,6 +156,22 @@ input:focus, textarea:focus { border-color: var(--accent); }
  .voice-channel button { color: var(--muted); }
  .voice-channel button.active { color: var(--text); }
 
+.voice-video-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+  padding: 10px 16px 0;
+  background: var(--panel);
+}
+.voice-video-grid video {
+  width: 100%;
+  max-height: 240px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #000;
+  object-fit: contain;
+}
+
 .status { font-size: 12px; padding: 3px 10px; border-radius: 999px; background: var(--panel-2); white-space: nowrap; }
 .status.ok { color: var(--ok); }
 .status.warn { color: var(--warn); }
