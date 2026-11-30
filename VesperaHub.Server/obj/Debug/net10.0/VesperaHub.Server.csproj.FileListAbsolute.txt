@@ -99,4 +99,4 @@ C:\Users\Home\AppData\Local\Temp\claude\ce1f0615e418fd17\2e02871a-0925-4e97-98c3
 C:\Users\Home\Downloads\VesperaHub\VesperaHub.Server\bin\Debug\net10.0\Microsoft.AspNetCore.Authentication.Google.dll
 C:\Users\Home\Downloads\VesperaHub\VesperaHub.Server\obj\Debug\net10.0\compressed\3i4lefikmd-{0}-dw8myv6r6a-dw8myv6r6a.gz
 C:\Users\Home\Downloads\VesperaHub\VesperaHub.Server\obj\Debug\net10.0\compressed\u3uyc9mmw9-{0}-lwr6diswhr-lwr6diswhr.gz
-C:\Users\Home\Downloads\VesperaHub\VesperaHub.Server\obj\Debug\net10.0\compressed\xj4wk99zds-{0}-0nmu9lthl2-0nmu9lthl2.gz
+C:\Users\Home\Downloads\VesperaHub\VesperaHub.Server\obj\Debug\net10.0\compressed\xj4wk99zds-{0}-b0uk6r9dog-b0uk6r9dog.gz
