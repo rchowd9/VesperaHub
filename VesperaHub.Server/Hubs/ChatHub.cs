@@ -212,6 +212,7 @@ public class ChatHub(
         var message = new Message
         {
             RoomId = conv.Room?.Id,
+            VoiceChannelId = conv.VoiceChannel?.Id,
             RecipientId = conv.Other?.Id,
             SenderId = me,
             EncryptedContent = crypto.Encrypt(text),
@@ -322,12 +323,14 @@ public class ChatHub(
                 ?? throw new HubException("Thread not found.");
         }
 
-        var conv = conversationMessage.RoomId is int roomId
-            ? new Conversation(await db.Rooms.AsNoTracking().FirstAsync(r => r.Id == roomId), null)
-            : new Conversation(null, await db.Users.AsNoTracking().FirstAsync(u =>
-                u.Id == (conversationMessage.SenderId == UserId
-                    ? conversationMessage.RecipientId!.Value
-                    : conversationMessage.SenderId)));
+        var conv = conversationMessage.VoiceChannelId is int voiceId
+            ? new Conversation(null, null, await db.VoiceChannels.AsNoTracking().Include(v => v.Room).FirstAsync(v => v.Id == voiceId))
+            : conversationMessage.RoomId is int roomId
+                ? new Conversation(await db.Rooms.AsNoTracking().FirstAsync(r => r.Id == roomId), null, null)
+                : new Conversation(null, await db.Users.AsNoTracking().FirstAsync(u =>
+                    u.Id == (conversationMessage.SenderId == UserId
+                        ? conversationMessage.RecipientId!.Value
+                        : conversationMessage.SenderId)), null);
 
         var all = await MessageMapper.WithDetails(ConversationMessages(conv)).ToListAsync();
         var included = new HashSet<long> { rootId };
@@ -349,7 +352,14 @@ public class ChatHub(
     /// <summary>Tells the other side of a conversation that the caller started or stopped typing.</summary>
     public async Task Typing(string conversation, bool isTyping)
     {
-        if (conversation.StartsWith("room:", StringComparison.Ordinal))
+        if (conversation.StartsWith("voice:", StringComparison.Ordinal))
+        {
+            string[] parts = conversation.Split(':', 3);
+            if (parts.Length == 3)
+                await Clients.Group(VoiceGroup(parts[1], parts[2]))
+                    .SendAsync("UserTyping", conversation, Username, isTyping);
+        }
+        else if (conversation.StartsWith("room:", StringComparison.Ordinal))
         {
             string room = conversation[5..];
             var targets = presence.ConnectionsInRoom(room).Where(c => c != Context.ConnectionId).ToList();
@@ -366,7 +376,7 @@ public class ChatHub(
 
     // ---------- Helpers ----------
 
-    private sealed record Conversation(Room? Room, User? Other);
+    private sealed record Conversation(Room? Room, User? Other, VoiceChannel? VoiceChannel);
 
     private async Task<Conversation> ResolveConversation(string key)
     {
