@@ -43,6 +43,8 @@ public sealed class MessageMapper(EncryptionService crypto)
         return new MessageDto(
             m.Id,
             m.Room?.Name,
+            m.VoiceChannel?.Room.Name,
+            m.VoiceChannel?.Name,
             m.Sender.Username,
             m.Recipient?.Username,
             deleted ? "" : crypto.Decrypt(m.EncryptedContent),

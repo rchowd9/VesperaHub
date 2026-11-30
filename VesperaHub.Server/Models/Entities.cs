@@ -45,6 +45,9 @@ public class Message
     public int? RoomId { get; set; }
     public Room? Room { get; set; }
 
+    public int? VoiceChannelId { get; set; }
+    public VoiceChannel? VoiceChannel { get; set; }
+
     public int SenderId { get; set; }
     public User Sender { get; set; } = null!;
 

@@ -92,6 +92,7 @@ public static class SchemaUpgrader
 
         var newColumns = new (string Name, string Sql)[]
         {
+            ("VoiceChannelId", """ALTER TABLE "Messages" ADD COLUMN "VoiceChannelId" INTEGER NULL REFERENCES "VoiceChannels" ("Id")"""),
             ("EditedAt", """ALTER TABLE "Messages" ADD COLUMN "EditedAt" TEXT NULL"""),
             ("DeletedAt", """ALTER TABLE "Messages" ADD COLUMN "DeletedAt" TEXT NULL"""),
             ("Pinned", """ALTER TABLE "Messages" ADD COLUMN "Pinned" INTEGER NOT NULL DEFAULT 0"""),

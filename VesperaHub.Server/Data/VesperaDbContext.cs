@@ -52,6 +52,7 @@ public class VesperaDbContext(DbContextOptions<VesperaDbContext> options) : DbCo
         model.Entity<Message>(e =>
         {
             e.HasOne(m => m.Room).WithMany().HasForeignKey(m => m.RoomId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(m => m.VoiceChannel).WithMany().HasForeignKey(m => m.VoiceChannelId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(m => m.Sender).WithMany().HasForeignKey(m => m.SenderId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(m => m.Recipient).WithMany().HasForeignKey(m => m.RecipientId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(m => m.ReplyTo).WithMany().HasForeignKey(m => m.ReplyToId).OnDelete(DeleteBehavior.Restrict);

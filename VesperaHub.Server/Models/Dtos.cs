@@ -25,6 +25,8 @@ public record ReactionDto(string Emoji, IReadOnlyList<string> Users);
 public record MessageDto(
     long Id,
     string? Room,
+    string? VoiceRoom,
+    string? VoiceChannel,
     string Sender,
     string? Recipient,
     string Content,
