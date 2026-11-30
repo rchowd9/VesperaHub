@@ -57,10 +57,15 @@ const isMe = (name) => lc(name) === lc(state.username);
 const roomKey = (name) => `room:${name}`;
 const dmKey = (name) => `dm:${name}`;
 const keyType = (key) => key.slice(0, key.indexOf(":"));
-const keyName = (key) => key.slice(key.indexOf(":") + 1);
+const keyName = (key) => keyType(key) === "voice"
+  ? key.split(":")[2]
+  : key.slice(key.indexOf(":") + 1);
+const voiceKey = (room, channel) => `voice:${room}:${channel}`;
+const voiceRoomName = (key) => keyType(key) === "voice" ? key.split(":")[1] : null;
 const sameKey = (a, b) => lc(a) === lc(b);
 
 function keyOf(m) {
+  if (m.voiceChannel) return voiceKey(m.voiceRoom, m.voiceChannel);
   if (m.room) return roomKey(m.room);
   return dmKey(isMe(m.sender) ? m.recipient : m.sender);
 }
@@ -352,7 +357,15 @@ async function openConversation(key, { keepScroll = false, highlightId = null } 
   if (type === "dm") loadAvatarProfiles([name]);
   let page;
   try {
-    if (type === "room") {
+    if (type === "voice") {
+      const room = voiceRoomName(key);
+      if (!room) throw new Error("Voice channel room not found.");
+      state.voiceRoom = room;
+      state.voiceChannel = name;
+      setMembers(state.voicePeers ? [...state.voicePeers.values()].map((peer) => peer.user) : []);
+      page = await state.connection.invoke("GetHistory", key, null);
+      if (seq !== state.openSeq) return;
+    } else if (type === "room") {
       const result = await state.connection.invoke("JoinRoom", name);
       if (seq !== state.openSeq) return;
       page = result.history;
@@ -438,7 +451,13 @@ function renderConversationHeader() {
   const key = state.current;
   if (!key) return;
   const name = keyName(key);
-  if (keyType(key) === "room") {
+  if (keyType(key) === "voice") {
+    $("channel-icon").textContent = "🔊";
+    $("channel-icon").classList.remove("dm");
+    $("conv-title").textContent = `🔊 ${name}`;
+    $("conv-subtitle").textContent = `Voice channel · ${voiceRoomName(key)}`;
+    $("composer-input").placeholder = `Message #${name}`;
+  } else if (keyType(key) === "room") {
     const room = state.rooms.find((r) => r.name === name);
     $("channel-icon").textContent = "#";
     $("channel-icon").classList.remove("dm");
@@ -505,7 +524,9 @@ function renderAllMessages() {
   if (!state.order.length) {
     const name = keyName(state.current);
     nodes.push(el("li", { className: "empty", id: "empty-state" },
-      keyType(state.current) === "room"
+      keyType(state.current) === "voice"
+        ? `This is the start of the #${name} voice channel chat.`
+        : keyType(state.current) === "room"
         ? `This is the start of #${name}. Say hello! 👋`
         : `This is the start of your conversation with ${name}.`));
   } else if (!state.hasMore) {
@@ -1157,6 +1178,7 @@ async function joinVoiceChannel(channel) {
     $("voice-camera-btn").textContent = "📷";
     $("voice-camera-btn").title = "Turn camera on";
     $("voice-camera-btn").setAttribute("aria-label", "Turn camera on");
+    await openConversation(voiceKey(room, channel));
     await connectVoicePeers(peers);
     renderVoiceChannels();
   } catch (err) {
@@ -1188,6 +1210,8 @@ async function leaveVoiceChannel() {
   state.voiceChannel = null;
   $("voice-controls").hidden = true;
   renderVoiceChannels();
+  if (keyType(state.current) === "voice" && sameKey(state.current, voiceKey(room, channel)))
+    await openConversation(roomKey(room));
 }
 
 async function connectVoicePeers(peers) {
