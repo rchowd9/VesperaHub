@@ -338,7 +338,7 @@ class Program
     record AttachmentDto(Guid Id, string Url, string FileName, string ContentType, long Size, bool IsImage);
     record ReplyPreviewDto(long Id, string Sender, string Snippet);
     record ReactionDto(string Emoji, List<string> Users);
-    record MessageDto(long Id, string? Room, string Sender, string? Recipient, string Content, DateTime SentAt,
+    record MessageDto(long Id, string? Room, string? VoiceRoom, string? VoiceChannel, string Sender, string? Recipient, string Content, DateTime SentAt,
         DateTime? EditedAt, bool Deleted, ReplyPreviewDto? ReplyTo, AttachmentDto? Attachment, List<ReactionDto> Reactions);
     record HistoryPage(List<MessageDto> Messages, bool HasMore);
     record JoinRoomResult(string Room, List<string> Members, HistoryPage History);

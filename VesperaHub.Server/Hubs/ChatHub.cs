@@ -147,8 +147,8 @@ public class ChatHub(
     public async Task<IReadOnlyList<string>> GetConversations()
     {
         int me = UserId;
-        var sent = db.Messages.Where(m => m.RoomId == null && m.SenderId == me).Select(m => m.Recipient!.Username);
-        var received = db.Messages.Where(m => m.RoomId == null && m.RecipientId == me).Select(m => m.Sender.Username);
+        var sent = db.Messages.Where(m => m.RoomId == null && m.VoiceChannelId == null && m.SenderId == me).Select(m => m.Recipient!.Username);
+        var received = db.Messages.Where(m => m.RoomId == null && m.VoiceChannelId == null && m.RecipientId == me).Select(m => m.Sender.Username);
         var names = await sent.Union(received).ToListAsync();
         return names.Order(StringComparer.OrdinalIgnoreCase).ToList();
     }
@@ -167,7 +167,7 @@ public class ChatHub(
 
         int me = UserId;
         var candidates = await db.Messages.AsNoTracking()
-            .Where(m => m.DeletedAt == null && (m.RoomId != null || m.SenderId == me || m.RecipientId == me))
+            .Where(m => m.DeletedAt == null && (m.RoomId != null || m.VoiceChannelId != null || m.SenderId == me || m.RecipientId == me))
             .OrderByDescending(m => m.Id)
             .Take(SearchScanLimit)
             .Select(m => new { m.Id, m.EncryptedContent })

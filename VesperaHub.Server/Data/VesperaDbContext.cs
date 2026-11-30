@@ -58,6 +58,7 @@ public class VesperaDbContext(DbContextOptions<VesperaDbContext> options) : DbCo
             e.HasOne(m => m.ReplyTo).WithMany().HasForeignKey(m => m.ReplyToId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(m => m.Attachment).WithMany().HasForeignKey(m => m.AttachmentId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(m => new { m.RoomId, m.Id });
+            e.HasIndex(m => new { m.VoiceChannelId, m.Id });
             e.HasIndex(m => new { m.SenderId, m.RecipientId });
         });
 

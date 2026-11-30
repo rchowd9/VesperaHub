@@ -110,6 +110,7 @@ public static class SchemaUpgrader
 
         db.Database.ExecuteSqlRaw("""CREATE INDEX IF NOT EXISTS "IX_Messages_ReplyToId" ON "Messages" ("ReplyToId")""");
         db.Database.ExecuteSqlRaw("""CREATE INDEX IF NOT EXISTS "IX_Messages_AttachmentId" ON "Messages" ("AttachmentId")""");
+        db.Database.ExecuteSqlRaw("""CREATE INDEX IF NOT EXISTS "IX_Messages_VoiceChannelId_Id" ON "Messages" ("VoiceChannelId", "Id")""");
         db.Database.ExecuteSqlRaw("""CREATE INDEX IF NOT EXISTS "IX_Reactions_UserId" ON "Reactions" ("UserId")""");
         db.Database.ExecuteSqlRaw("""CREATE INDEX IF NOT EXISTS "IX_Attachments_UploaderId" ON "Attachments" ("UploaderId")""");
     }
