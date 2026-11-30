@@ -152,6 +152,7 @@ input:focus, textarea:focus { border-color: var(--accent); }
  .voice-controls { display: flex; gap: 4px; }
  .voice-controls button { width: 34px; height: 34px; border: 1px solid var(--border); border-radius: 9px; }
  .voice-controls button.muted { color: var(--err); }
+ .voice-controls button.active { color: var(--accent); border-color: var(--accent); }
  .voice-channel button { color: var(--muted); }
  .voice-channel button.active { color: var(--text); }
 

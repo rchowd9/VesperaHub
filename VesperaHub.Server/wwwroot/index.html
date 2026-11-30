@@ -104,6 +104,7 @@
         </form>
         <div id="voice-controls" class="voice-controls" hidden>
           <button id="voice-mute-btn" class="icon-btn" type="button" title="Mute microphone" aria-label="Mute microphone">🎤</button>
+          <button id="voice-camera-btn" class="icon-btn" type="button" title="Turn camera on" aria-label="Turn camera on">📷</button>
           <button id="voice-leave-btn" class="icon-btn" type="button" title="Leave voice channel" aria-label="Leave voice channel">☎</button>
         </div>
         <span id="conn-status" class="status"></span>
@@ -111,6 +112,7 @@
       </header>
 
       <div class="messages-wrap">
+        <div id="voice-video-grid" class="voice-video-grid" hidden></div>
         <ol id="messages" class="messages" aria-live="polite"></ol>
         <button id="jump-btn" class="jump" hidden>New messages ↓</button>
       </div>

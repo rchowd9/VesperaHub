@@ -44,7 +44,9 @@ const state = {
   voiceRoom: null,
   voiceChannel: null,
   voiceMuted: false,
+  voiceCameraEnabled: false,
   voiceStream: null,
+  voiceVideoStream: null,
   voicePeers: new Map(),
   voiceConnections: new Map(),
 };
@@ -1145,11 +1147,16 @@ async function joinVoiceChannel(channel) {
     state.voiceRoom = room;
     state.voiceChannel = channel;
     state.voiceMuted = false;
+    state.voiceCameraEnabled = false;
     stream.getAudioTracks().forEach((track) => { track.enabled = true; });
     const peers = await state.connection.invoke("JoinVoice", room, channel);
     $("voice-controls").hidden = false;
     $("voice-mute-btn").classList.remove("muted");
     $("voice-mute-btn").textContent = "🎤";
+    $("voice-camera-btn").classList.remove("active");
+    $("voice-camera-btn").textContent = "📷";
+    $("voice-camera-btn").title = "Turn camera on";
+    $("voice-camera-btn").setAttribute("aria-label", "Turn camera on");
     await connectVoicePeers(peers);
     renderVoiceChannels();
   } catch (err) {
@@ -1169,6 +1176,12 @@ async function leaveVoiceChannel() {
   await state.connection.invoke("LeaveVoice", room, channel).catch(() => {});
   state.voiceStream?.getTracks().forEach((track) => track.stop());
   state.voiceStream = null;
+  state.voiceVideoStream?.getTracks().forEach((track) => track.stop());
+  state.voiceVideoStream = null;
+  state.voiceCameraEnabled = false;
+  $("voice-camera-btn").classList.remove("active");
+  $("voice-video-grid").replaceChildren();
+  $("voice-video-grid").hidden = true;
   state.voiceConnections.forEach((pc) => pc.close());
   state.voiceConnections.clear();
   state.voicePeers.clear();
@@ -1195,19 +1208,35 @@ async function createVoicePeer(connectionId, username, makeOffer) {
   });
   state.voiceConnections.set(connectionId, pc);
   state.voiceStream?.getTracks().forEach((track) => pc.addTrack(track, state.voiceStream));
+  state.voiceVideoStream?.getTracks().forEach((track) => pc.addTrack(track, state.voiceVideoStream));
   pc.onicecandidate = ({ candidate }) => {
     if (candidate) state.connection.invoke("SendVoiceSignal",
       state.voiceRoom, state.voiceChannel, connectionId, "ice", JSON.stringify(candidate)).catch(() => {});
   };
   pc.ontrack = (event) => {
-    let audio = document.querySelector(`audio[data-voice-peer="${connectionId}"]`);
-    if (!audio) {
-      audio = document.createElement("audio");
-      audio.dataset.voicePeer = connectionId;
-      audio.autoplay = true;
-      document.body.appendChild(audio);
+    if (event.track.kind === "audio") {
+      let audio = document.querySelector(`audio[data-voice-peer="${connectionId}"]`);
+      if (!audio) {
+        audio = document.createElement("audio");
+        audio.dataset.voicePeer = connectionId;
+        audio.autoplay = true;
+        document.body.appendChild(audio);
+      }
+      audio.srcObject = event.streams[0];
+      return;
     }
-    audio.srcObject = event.streams[0];
+    if (event.track.kind === "video") {
+      let video = document.querySelector(`video[data-voice-peer="${connectionId}"]`);
+      if (!video) {
+        video = document.createElement("video");
+        video.dataset.voicePeer = connectionId;
+        video.autoplay = true;
+        video.playsInline = true;
+        $("voice-video-grid").appendChild(video);
+      }
+      video.srcObject = event.streams[0];
+      $("voice-video-grid").hidden = false;
+    }
   };
   pc.onconnectionstatechange = () => {
     if (pc.connectionState === "failed" || pc.connectionState === "closed") {
@@ -1240,6 +1269,15 @@ async function onVoiceSignal(room, channel, senderConnectionId, senderName, type
   } else if (type === "ice") {
     await pc.addIceCandidate(new RTCIceCandidate(data)).catch(() => {});
   }
+}
+
+async function renegotiateVoicePeer(connectionId) {
+  const pc = state.voiceConnections.get(connectionId);
+  if (!pc) return;
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  await state.connection.invoke("SendVoiceSignal",
+    state.voiceRoom, state.voiceChannel, connectionId, "offer", JSON.stringify(offer));
 }
 
 function renderRooms() {
@@ -1394,6 +1432,64 @@ $("voice-mute-btn").addEventListener("click", async () => {
   $("voice-mute-btn").classList.toggle("muted", state.voiceMuted);
   $("voice-mute-btn").textContent = state.voiceMuted ? "🔇" : "🎤";
   await state.connection.invoke("SetVoiceMuted", state.voiceRoom, state.voiceChannel, state.voiceMuted).catch(() => {});
+});
+
+$("voice-camera-btn").addEventListener("click", async () => {
+  if (!state.voiceChannel) return;
+
+  if (state.voiceCameraEnabled) {
+    state.voiceCameraEnabled = false;
+    state.voiceVideoStream?.getVideoTracks().forEach((track) => { track.enabled = false; });
+  } else {
+    try {
+      if (!state.voiceVideoStream) {
+        state.voiceVideoStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false,
+        });
+        for (const [connectionId, pc] of state.voiceConnections) {
+          if (!pc.getSenders().some((sender) => sender.track?.kind === "video")) {
+            state.voiceVideoStream.getVideoTracks().forEach((track) =>
+              pc.addTrack(track, state.voiceVideoStream));
+            await renegotiateVoicePeer(connectionId);
+          }
+        }
+      }
+      state.voiceCameraEnabled = true;
+      state.voiceVideoStream.getVideoTracks().forEach((track) => { track.enabled = true; });
+    } catch (err) {
+      $("voice-error").textContent = err.name === "NotAllowedError"
+        ? "Camera permission was denied."
+        : (err.message || "Couldn't turn on the camera.");
+      $("voice-error").hidden = false;
+      return;
+    }
+  }
+
+  $("voice-camera-btn").classList.toggle("active", state.voiceCameraEnabled);
+  $("voice-camera-btn").textContent = state.voiceCameraEnabled ? "📹" : "📷";
+  $("voice-camera-btn").title = state.voiceCameraEnabled ? "Turn camera off" : "Turn camera on";
+  $("voice-camera-btn").setAttribute("aria-label",
+    state.voiceCameraEnabled ? "Turn camera off" : "Turn camera on");
+
+  let preview = document.querySelector("video[data-local-camera]");
+  if (state.voiceCameraEnabled) {
+    if (!preview) {
+      preview = document.createElement("video");
+      preview.dataset.localCamera = "true";
+      preview.autoplay = true;
+      preview.playsInline = true;
+      preview.muted = true;
+      $("voice-video-grid").prepend(preview);
+    }
+    preview.srcObject = state.voiceVideoStream;
+    $("voice-video-grid").hidden = false;
+  } else {
+    preview?.remove();
+    if (!$("voice-video-grid").querySelector("video")) {
+      $("voice-video-grid").hidden = true;
+    }
+  }
 });
 
 $("voice-leave-btn").addEventListener("click", leaveVoiceChannel);
