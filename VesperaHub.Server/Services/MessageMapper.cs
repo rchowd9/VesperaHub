@@ -14,6 +14,7 @@ public sealed class MessageMapper(EncryptionService crypto)
     public static IQueryable<Message> WithDetails(IQueryable<Message> query) => query
         .AsNoTracking()
         .Include(m => m.Room)
+        .Include(m => m.VoiceChannel).ThenInclude(v => v!.Room)
         .Include(m => m.Sender)
         .Include(m => m.Recipient)
         .Include(m => m.Attachment)

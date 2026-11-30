@@ -10,7 +10,7 @@ namespace VesperaHub.Server.Hubs;
 /// <summary>
 /// Real-time chat hub.
 ///
-/// Conversations are addressed as "room:&lt;name&gt;" or "dm:&lt;username&gt;".
+/// Conversations are addressed as "room:&lt;name&gt;", "voice:&lt;room&gt;:&lt;channel&gt;" or "dm:&lt;username&gt;".
 ///
 /// Client → server: JoinRoom, GetHistory, SendMessage, EditMessage, DeleteMessage, ToggleReaction,
 ///                  Search, GetConversations, Typing.
