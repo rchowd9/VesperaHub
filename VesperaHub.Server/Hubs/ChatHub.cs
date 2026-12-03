@@ -72,7 +72,10 @@ public class ChatHub(
         if (!PresenceTracker.AllowedStatuses.Contains(status))
             throw new HubException("Unknown presence status.");
 
-        if (presence.SetStatus(Context.ConnectionId, status))
+        string canonical = PresenceTracker.AllowedStatuses
+            .OfType<string>()
+            .First(value => value.Equals(status, StringComparison.OrdinalIgnoreCase));
+        if (presence.SetStatus(Context.ConnectionId, canonical))
             await Clients.All.SendAsync("PresenceStatusChanged", ToPresence(presence.Snapshot(Username)));
     }
 

@@ -359,6 +359,7 @@ async function openConversation(key, { keepScroll = false, highlightId = null } 
   const changed = !state.current || !sameKey(state.current, key);
   if (changed && state.current) saveDraft();
   state.current = key;
+  if (keyType(key) === "dm") await refreshPresences();
   store.set("sessionStorage", "vespera.lastConversation", key);
   state.unread.delete(key);
   state.mentions.delete(key);
@@ -1344,6 +1345,46 @@ function renderRooms() {
       onClick: () => openConversation(key),
     });
   }));
+}
+
+async function refreshPresences() {
+  if (!state.connection) return;
+  const names = [...state.dms];
+  if (state.current && keyType(state.current) === "dm") names.push(keyName(state.current));
+  names.push(...state.members);
+  if (!names.length) return;
+  try {
+    const presences = await state.connection.invoke("GetPresences", [...new Set(names)]);
+    for (const presence of presences) {
+      state.presences.set(lc(presence.user), {
+        user: presence.user,
+        status: presence.status,
+        lastSeen: presence.lastSeen,
+      });
+    }
+    renderDms();
+    if (state.current) renderConversationHeader();
+  } catch (err) {
+    appendNotice(hubError(err), true);
+  }
+}
+
+function presenceText(name) {
+  const presence = state.presences.get(lc(name));
+  if (!presence) return state.online.has(lc(name)) ? "Online now" : "Offline";
+  if (presence.status === "Offline") {
+    if (!presence.lastSeen) return "Offline";
+    const seen = new Date(presence.lastSeen);
+    if (Number.isNaN(seen.getTime())) return "Offline";
+    const elapsedMinutes = Math.max(0, Math.floor((Date.now() - seen.getTime()) / 60000));
+    if (elapsedMinutes < 1) return "Last seen just now";
+    if (elapsedMinutes < 60) return `Last seen ${elapsedMinutes}m ago`;
+    const elapsedHours = Math.floor(elapsedMinutes / 60);
+    if (elapsedHours < 24) return `Last seen ${elapsedHours}h ago`;
+    const elapsedDays = Math.floor(elapsedHours / 24);
+    return elapsedDays === 1 ? "Last seen yesterday" : `Last seen ${elapsedDays}d ago`;
+  }
+  return presence.status === "Available" ? "Online now" : `${presence.status}`;
 }
 
 function renderDms() {
