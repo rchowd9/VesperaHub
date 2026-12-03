@@ -7,11 +7,19 @@ namespace VesperaHub.Server.Services;
 public sealed class PresenceTracker
 {
     private readonly Lock _lock = new();
-    private readonly Dictionary<string, (string User, string? Room)> _connections = new();
+    private readonly Dictionary<string, (string User, string? Room, string Status)> _connections = new();
+    private readonly Dictionary<string, DateTime> _lastSeen = new(StringComparer.OrdinalIgnoreCase);
+
+    public const string Available = "Available";
+    public const string Away = "Away";
+    public const string Busy = "Busy";
+    public const string Offline = "Offline";
+    public static readonly IReadOnlySet<string> AllowedStatuses =
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Available, Away, Busy, Offline };
 
     public void Connect(string connectionId, string user)
     {
-        lock (_lock) _connections[connectionId] = (user, null);
+        lock (_lock) _connections[connectionId] = (user, null, Available);
     }
 
     /// <summary>Removes the connection and returns the room it was viewing, if any.</summary>
@@ -19,7 +27,12 @@ public sealed class PresenceTracker
     {
         lock (_lock)
         {
-            return _connections.Remove(connectionId, out var entry) ? entry.Room : null;
+            if (!_connections.Remove(connectionId, out var entry))
+                return null;
+
+            if (!_connections.Values.Any(c => c.User.Equals(entry.User, StringComparison.OrdinalIgnoreCase)))
+                _lastSeen[entry.User] = DateTime.UtcNow;
+            return entry.Room;
         }
     }
 
@@ -29,9 +42,71 @@ public sealed class PresenceTracker
         lock (_lock)
         {
             string? previous = _connections.TryGetValue(connectionId, out var entry) ? entry.Room : null;
-            _connections[connectionId] = (user, room);
+            _connections[connectionId] = (user, room, entry.Status);
             return previous;
         }
+    }
+
+    public bool SetStatus(string connectionId, string status)
+    {
+        lock (_lock)
+        {
+            if (!_connections.TryGetValue(connectionId, out var entry))
+                return false;
+            _connections[connectionId] = (entry.User, entry.Room, status);
+            return true;
+        }
+    }
+
+    public PresenceSnapshot Snapshot(string user)
+    {
+        lock (_lock)
+        {
+            var connections = _connections.Values
+                .Where(c => c.User.Equals(user, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            if (connections.Count == 0)
+            {
+                _lastSeen.TryGetValue(user, out var seen);
+                return new PresenceSnapshot(user, Offline, seen == default ? null : seen);
+            }
+
+            string status = connections.First().Status;
+            if (connections.Any(c => c.Status.Equals(Away, StringComparison.OrdinalIgnoreCase)))
+                status = Away;
+            else if (connections.Any(c => c.Status.Equals(Busy, StringComparison.OrdinalIgnoreCase)))
+                status = Busy;
+            return new PresenceSnapshot(user, status, null);
+        }
+    }
+
+    public IReadOnlyList<PresenceSnapshot> Snapshots(IReadOnlyCollection<string> users)
+    {
+        lock (_lock)
+        {
+            return users.Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(SnapshotLocked)
+                .ToList();
+        }
+    }
+
+    private PresenceSnapshot SnapshotLocked(string user)
+    {
+        var connections = _connections.Values
+            .Where(c => c.User.Equals(user, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        if (connections.Count == 0)
+        {
+            _lastSeen.TryGetValue(user, out var seen);
+            return new PresenceSnapshot(user, Offline, seen == default ? null : seen);
+        }
+
+        string status = connections.First().Status;
+        if (connections.Any(c => c.Status.Equals(Away, StringComparison.OrdinalIgnoreCase)))
+            status = Away;
+        else if (connections.Any(c => c.Status.Equals(Busy, StringComparison.OrdinalIgnoreCase)))
+            status = Busy;
+        return new PresenceSnapshot(user, status, null);
     }
 
     public IReadOnlyList<string> AllConnections()
