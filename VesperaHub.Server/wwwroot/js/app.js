@@ -21,6 +21,7 @@ const state = {
   rooms: [],                // [{ name, description, online }]
   dms: new Set(),
   online: new Set(),        // lower-cased usernames
+  presences: new Map(),     // lower-cased username -> { user, status, lastSeen }
   members: [],              // members of the current conversation
   unread: new Map(),        // key -> count
   mentions: new Set(),      // keys with an unread @mention
@@ -90,6 +91,13 @@ applyTheme(store.get("localStorage", "vespera.theme") ||
   (window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark"));
 $("theme-btn").addEventListener("click", () =>
   applyTheme(document.documentElement.dataset.theme === "light" ? "dark" : "light"));
+$("presence-status").addEventListener("change", async (event) => {
+  try {
+    await state.connection?.invoke("SetPresenceStatus", event.target.value);
+  } catch (err) {
+    appendNotice(hubError(err), true);
+  }
+});
 
 /* ============================================================
    Session
@@ -275,6 +283,19 @@ async function startChat() {
     renderDms();
     if (state.current && keyType(state.current) === "dm") renderConversationHeader();
   });
+  conn.on("PresenceStatusChanged", (presence) => {
+    if (!presence?.user) return;
+    state.presences.set(lc(presence.user), {
+      user: presence.user,
+      status: presence.status,
+      lastSeen: presence.lastSeen,
+    });
+    renderDms();
+    if (state.current) {
+      if (keyType(state.current) === "dm") renderConversationHeader();
+      else if (keyType(state.current) === "room") setMembers(state.members);
+    }
+  });
   conn.on("UserTyping", onUserTyping);
   conn.on("UserProfileUpdated", (username, avatarUrl) => updateAvatar(username, avatarUrl));
   conn.on("RoomCreated", (room) => {
@@ -322,6 +343,7 @@ async function startChat() {
 
   (await conn.invoke("GetConversations")).forEach((u) => state.dms.add(u));
   renderDms();
+  await refreshPresences();
 
   const last = store.get("sessionStorage", "vespera.lastConversation");
   const start = last && (keyType(last) === "dm" || state.rooms.some((r) => roomKey(r.name) === last))
