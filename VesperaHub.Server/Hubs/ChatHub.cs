@@ -493,6 +493,11 @@ public class ChatHub(
     private Task BroadcastPresence(string room) =>
         Clients.All.SendAsync("PresenceChanged", room, presence.UsersInRoom(room));
 
+    private static PresenceSnapshotDto ToPresence(PresenceSnapshot snapshot) =>
+        new(snapshot.User, snapshot.Status, snapshot.LastSeen is { } seen
+            ? DateTime.SpecifyKind(seen, DateTimeKind.Utc)
+            : null);
+
     private void EnsureNotFlooding()
     {
         if (!rateLimiter.TryAcquire(Username))

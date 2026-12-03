@@ -149,3 +149,5 @@ public sealed class PresenceTracker
 
     public int CountInRoom(string room) => UsersInRoom(room).Count;
 }
+
+public sealed record PresenceSnapshot(string User, string Status, DateTime? LastSeen);
