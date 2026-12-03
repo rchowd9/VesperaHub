@@ -490,7 +490,7 @@ function renderConversationHeader() {
     $("channel-icon").textContent = name.slice(0, 2).toUpperCase();
     $("channel-icon").classList.add("dm");
     $("conv-title").textContent = `@ ${name}`;
-    $("conv-subtitle").textContent = state.online.has(lc(name)) ? "Online now" : "Offline";
+    $("conv-subtitle").textContent = presenceText(name);
     $("composer-input").placeholder = `Message ${name}`;
   }
 }
@@ -1352,9 +1352,11 @@ function renderDms() {
   $("dm-empty").hidden = names.length > 0;
   $("dm-list").replaceChildren(...names.map((name) => {
     const key = dmKey(name);
+    const presence = state.presences.get(lc(name));
     return navItem({
       label: name,
-      dot: state.online.has(lc(name)),
+      dot: presence ? presence.status !== "Offline" : state.online.has(lc(name)),
+      title: presenceText(name),
       active: sameKey(key, state.current),
       unread: state.unread.get(key) ?? 0,
       onClick: () => openConversation(key),
@@ -1378,7 +1380,7 @@ function setMembers(users) {
     const item = navItem({
       label: me ? `${user} (you)` : user,
       avatarFor: user,
-      title: me ? "" : `Message ${user}`,
+      title: me ? "" : presenceText(user),
       onClick: me ? null : () => openConversation(dmKey(user)),
     });
     if (me) item.firstChild.classList.add("member-static");
