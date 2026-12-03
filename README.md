@@ -18,6 +18,7 @@ A real-time chat app built with ASP.NET Core, SignalR and .NET 10. It has a brow
 
 **Awareness**
 - **Presence:** who's viewing each room, and online dots for DM contacts.
+- **Presence status:** choose Available, Away or Busy, with last-seen text for offline users.
 - **Typing indicators** in rooms and DMs.
 - **Unread badges** for every room and DM, a red **@** badge when you were mentioned, and the unread count in the tab title.
 - **Desktop notifications** and a sound for DMs and mentions (turn on with the 🔕 button).
@@ -163,8 +164,10 @@ Conversations are addressed as `room:<name>` or `dm:<username>`.
 | `Search(query)` | Search rooms and your DMs (up to 30 results). |
 | `GetConversations()` | Users you have DMs with. |
 | `Typing(conversation, isTyping)` | Typing indicator. |
+| `SetPresenceStatus(status)` | Set Available, Away or Busy. |
+| `GetPresences(usernames)` | Get status and last-seen metadata for up to 100 users. |
 
-**Hub events (server → client):** `MessageReceived`, `MessageUpdated` (edits, deletes, reactions), `PresenceChanged`, `OnlineUsersChanged`, `UserTyping`, `RoomCreated`.
+**Hub events (server → client):** `MessageReceived`, `MessageUpdated` (edits, deletes, reactions), `PresenceChanged`, `PresenceStatusChanged`, `OnlineUsersChanged`, `UserTyping`, `RoomCreated`.
 
 ## Configuration
 
