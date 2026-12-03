@@ -49,6 +49,7 @@ public class ChatHub(
             await Groups.AddToGroupAsync(Context.ConnectionId, RoomGroup(room));
 
         await Clients.All.SendAsync("OnlineUsersChanged", presence.OnlineUsers());
+        await Clients.All.SendAsync("PresenceStatusChanged", ToPresence(presence.Snapshot(Username)));
         await base.OnConnectedAsync();
     }
 
@@ -61,7 +62,26 @@ public class ChatHub(
         if (voiceChannel is not null)
             await BroadcastVoicePresence(voiceChannel);
         await Clients.All.SendAsync("OnlineUsersChanged", presence.OnlineUsers());
+        await Clients.All.SendAsync("PresenceStatusChanged", ToPresence(presence.Snapshot(Username)));
         await base.OnDisconnectedAsync(exception);
+    }
+
+    /// <summary>Sets this connection's presence status and broadcasts it to all clients.</summary>
+    public async Task SetPresenceStatus(string status)
+    {
+        if (!PresenceTracker.AllowedStatuses.Contains(status))
+            throw new HubException("Unknown presence status.");
+
+        if (presence.SetStatus(Context.ConnectionId, status))
+            await Clients.All.SendAsync("PresenceStatusChanged", ToPresence(presence.Snapshot(Username)));
+    }
+
+    /// <summary>Returns online status and last-seen metadata for the requested users.</summary>
+    public IReadOnlyList<PresenceSnapshotDto> GetPresences(IReadOnlyCollection<string> users)
+    {
+        if (users.Count > 100)
+            throw new HubException("Request at most 100 users.");
+        return presence.Snapshots(users).Select(ToPresence).ToList();
     }
 
     public async Task<IReadOnlyList<VoicePeerDto>> JoinVoice(string roomName, string channelName)
