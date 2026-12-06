@@ -27,6 +27,7 @@ const state = {
   mentions: new Set(),      // keys with an unread @mention
   messages: new Map(),      // id -> MessageDto (current conversation)
   order: [],                // ids, oldest first
+  expiringMessages: new Set(),
   hasMore: false,
   loadingOlder: false,
   replyTo: null,            // MessageDto being replied to
@@ -70,6 +71,24 @@ function keyOf(m) {
   if (m.room) return roomKey(m.room);
   return dmKey(isMe(m.sender) ? m.recipient : m.sender);
 }
+
+function expireVisibleMessages() {
+  const now = Date.now();
+  let changed = false;
+  for (const id of state.order) {
+    const message = state.messages.get(id);
+    if (message?.expiresAt && new Date(message.expiresAt).getTime() <= now) {
+      state.messages.delete(id);
+      state.expiringMessages.delete(id);
+      changed = true;
+    }
+  }
+  if (changed) {
+    state.order = state.order.filter((id) => state.messages.has(id));
+    renderAllMessages();
+  }
+}
+setInterval(expireVisibleMessages, 30000);
 
 /* ============================================================
    Storage helpers (storage can be unavailable; never fatal)
@@ -277,6 +296,7 @@ async function startChat() {
 
   conn.on("MessageReceived", onMessageReceived);
   conn.on("MessageUpdated", onMessageUpdated);
+  conn.on("MessageReceiptUpdated", onMessageReceiptUpdated);
   conn.on("PresenceChanged", onPresenceChanged);
   conn.on("OnlineUsersChanged", (users) => {
     state.online = new Set(users.map(lc));
@@ -532,6 +552,18 @@ function onMessageUpdated(m) {
   replaceMessageElement(m.id);
 }
 
+function onMessageReceiptUpdated(update) {
+  const message = state.messages.get(update.messageId);
+  if (!message) return;
+  const receipts = [...(message.receipts ?? [])];
+  const index = receipts.findIndex((r) => lc(r.user) === lc(update.user));
+  const receipt = { user: update.user, deliveredAt: update.deliveredAt, readAt: update.readAt };
+  if (index < 0) receipts.push(receipt);
+  else receipts[index] = receipt;
+  message.receipts = receipts;
+  replaceMessageElement(message.id);
+}
+
 function onPresenceChanged(room, users) {
   const r = state.rooms.find((x) => x.name === room);
   if (r) { r.online = users.length; renderRooms(); }
@@ -601,6 +633,7 @@ function buildMessage(m, prev) {
 
   const li = el("li", { className: "message" });
   li.dataset.id = m.id;
+  if (m.expiresAt) state.expiringMessages.add(m.id);
   if (continued) li.classList.add("continued");
   if (mine) li.classList.add("mine");
   if (!mine && !m.deleted && mentionsMe(m.content)) li.classList.add("mentioned");
@@ -640,10 +673,30 @@ function buildMessage(m, prev) {
     if (m.reactions.length) content.append(buildReactions(m));
   }
   if (m.pinned) content.append(el("div", { className: "pinned-badge" }, "📌 Pinned"));
+  if (!m.deleted && (mine || m.expiresAt)) {
+    const status = [];
+    if (mine) status.push(receiptSummary(m));
+    if (m.expiresAt) status.push(`Expires ${new Date(m.expiresAt).toLocaleString()}`);
+    content.append(el("div", { className: "message-status muted small" }, status.join(" · ")));
+  }
 
   li.append(avatar, content);
   if (!m.deleted && state.editingId !== m.id) li.append(buildActions(m));
   return li;
+}
+
+function receiptSummary(message) {
+  const receipts = message.receipts ?? [];
+  if (message.room || message.voiceRoom) {
+    const delivered = receipts.filter((receipt) => receipt.deliveredAt).length;
+    const read = receipts.filter((receipt) => receipt.readAt).length;
+    return `${delivered} delivered · ${read} read`;
+  }
+  const recipient = isMe(message.sender) ? message.recipient : message.sender;
+  const receipt = receipts.find((item) => lc(item.user) === lc(recipient));
+  if (receipt?.readAt) return "Read";
+  if (receipt?.deliveredAt) return "Delivered";
+  return "Sent";
 }
 
 function buildAttachment(a) {
@@ -938,6 +991,58 @@ async function uploadFile(file) {
    Composer: input, typing, mentions, send
    ============================================================ */
 const input = $("composer-input");
+
+function showAssistantPanel(title, entries, onChoose = null) {
+  const panel = $("assistant-panel");
+  const close = el("button", {
+    type: "button", className: "icon-btn assistant-close", title: "Close assistant", "aria-label": "Close assistant",
+  }, "✕");
+  close.addEventListener("click", () => { panel.hidden = true; });
+  const heading = el("div", { className: "assistant-heading" },
+    el("strong", {}, title),
+    el("span", { className: "muted small" }, "Local rules-based assistant · messages stay on this server"),
+    close);
+  const body = el("div", { className: "assistant-entries" });
+  for (const entry of entries) {
+    if (onChoose) {
+      const option = el("button", { type: "button", className: "assistant-option" }, entry);
+      option.addEventListener("click", () => onChoose(entry));
+      body.append(option);
+    } else {
+      body.append(el("p", { className: "assistant-response" }, entry));
+    }
+  }
+  panel.replaceChildren(heading, body);
+  panel.hidden = false;
+}
+
+$("assistant-btn").addEventListener("click", async () => {
+  if (!state.current || !state.connection) return;
+  const key = state.current;
+  const button = $("assistant-btn");
+  button.disabled = true;
+  try {
+    const prompt = input.value.trim();
+    if (prompt) {
+      const answer = await state.connection.invoke("AskAssistant", key, prompt);
+      if (sameKey(key, state.current)) showAssistantPanel("Vespera local bot", [answer]);
+    } else {
+      const replies = await state.connection.invoke("GetSmartReplies", key);
+      if (sameKey(key, state.current)) {
+        showAssistantPanel("Smart replies", replies, (reply) => {
+          input.value = reply;
+          input.dispatchEvent(new Event("input"));
+          input.focus();
+          $("assistant-panel").hidden = true;
+        });
+      }
+    }
+  } catch (err) {
+    appendNotice(`Assistant unavailable: ${hubError(err)}`, true);
+  } finally {
+    button.disabled = false;
+  }
+});
 
 function autoGrow() {
   input.style.height = "auto";
