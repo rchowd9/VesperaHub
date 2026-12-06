@@ -19,6 +19,10 @@ if (jwt.Key.Length < 32)
     throw new InvalidOperationException("Jwt:Key must be at least 32 characters.");
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.SectionName));
+builder.Services.AddOptions<MessageRetentionOptions>()
+    .Bind(builder.Configuration.GetSection(MessageRetentionOptions.SectionName))
+    .Validate(options => options.Days is >= 1 and <= 365, "MessageRetention:Days must be between 1 and 365.")
+    .ValidateOnStart();
 var google = builder.Configuration.GetSection("Authentication:Google");
 bool googleEnabled = !string.IsNullOrWhiteSpace(google["ClientId"]) &&
     !string.IsNullOrWhiteSpace(google["ClientSecret"]);

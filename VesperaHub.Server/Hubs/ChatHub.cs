@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using VesperaHub.Server.Data;
 using VesperaHub.Server.Models;
+using VesperaHub.Server.Options;
 using VesperaHub.Server.Services;
 
 namespace VesperaHub.Server.Hubs;
@@ -28,7 +30,8 @@ public class ChatHub(
     PresenceTracker presence,
     VoicePresenceTracker voicePresence,
     ChatRateLimiter rateLimiter,
-    SmartReplyService smartReplies) : Hub
+    SmartReplyService smartReplies,
+    IOptions<MessageRetentionOptions> retentionOptions) : Hub
 {
     public const int MaxMessageLength = 4000;
     private const int PageSize = 50;
@@ -167,6 +170,17 @@ public class ChatHub(
         return await LoadPage(conv, beforeId);
     }
 
+    public async Task MarkConversationRead(string conversation, long throughMessageId)
+    {
+        var conv = await ResolveConversation(conversation);
+        var messages = await MessageMapper.WithDetails(ConversationMessages(conv)
+                .Where(m => m.Id <= throughMessageId && m.SenderId != UserId && m.DeletedAt == null))
+            .OrderByDescending(m => m.Id)
+            .Take(PageSize)
+            .ToListAsync();
+        await MarkRead(conv, messages);
+    }
+
     public async Task<IReadOnlyList<string>> GetSmartReplies(string conversation)
     {
         var conv = await ResolveConversation(conversation);
@@ -273,7 +287,7 @@ public class ChatHub(
             SenderId = me,
             EncryptedContent = crypto.Encrypt(text),
             SentAt = DateTime.UtcNow,
-            ExpiresAt = DateTime.UtcNow.Add(MessageRetentionService.RetentionPeriod),
+            ExpiresAt = DateTime.UtcNow.AddDays(retentionOptions.Value.Days),
             ReplyToId = request.ReplyToId,
             AttachmentId = request.AttachmentId,
         };

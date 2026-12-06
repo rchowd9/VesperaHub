@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using VesperaHub.Server.Data;
+using VesperaHub.Server.Options;
 
 namespace VesperaHub.Server.Services;
 
@@ -7,10 +9,9 @@ public sealed class MessageRetentionService(
     IServiceScopeFactory scopeFactory,
     EncryptionService crypto,
     IWebHostEnvironment environment,
+    IOptions<MessageRetentionOptions> retentionOptions,
     ILogger<MessageRetentionService> logger) : BackgroundService
 {
-    public static readonly TimeSpan RetentionPeriod = TimeSpan.FromDays(7);
-
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         while (!stoppingToken.IsCancellationRequested)
@@ -44,6 +45,7 @@ public sealed class MessageRetentionService(
         using var scope = scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<VesperaDbContext>();
         DateTime now = DateTime.UtcNow;
+        DateTime expirationCutoff = now.AddDays(-retentionOptions.Value.Days);
         var expired = await db.Messages
             .Where(m => m.DeletedAt == null && m.ExpiresAt <= now)
             .OrderBy(m => m.ExpiresAt)
