@@ -479,7 +479,10 @@ $("messages").addEventListener("scroll", () => {
   if (isNearBottom()) {
     $("jump-btn").hidden = true;
     const lastId = state.order[state.order.length - 1];
-    if (lastId && !document.hidden) markConversationRead(lastId);
+    const latest = state.messages.get(lastId);
+    const receipt = latest?.receipts?.find((item) => lc(item.user) === lc(state.username));
+    if (latest && !isMe(latest.sender) && !receipt?.readAt && !document.hidden)
+      markConversationRead(lastId);
   }
 });
 
@@ -538,7 +541,8 @@ function onMessageReceived(m) {
 
   if (sameKey(key, state.current)) {
     if (!state.messages.has(m.id)) appendMessage(m);
-    if (!mine && !document.hidden && isNearBottom()) markConversationRead(m.id);
+    const receipt = m.receipts?.find((item) => lc(item.user) === lc(state.username));
+    if (!mine && !receipt?.readAt && !document.hidden && isNearBottom()) markConversationRead(m.id);
     removeTypingUser(m.sender);
   } else if (!mine) {
     state.unread.set(key, (state.unread.get(key) ?? 0) + 1);

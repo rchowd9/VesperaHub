@@ -10,6 +10,9 @@ A real-time chat app built with ASP.NET Core, SignalR and .NET 10. It has a brow
 - **Replies:** quote a message; click the quote to jump to the original.
 - **Reactions:** 👍 ❤️ 😂 🎉 😮 😢 🔥 👀, with who reacted shown on hover.
 - **Edit and delete** your own messages. Press ↑ in an empty message box to edit your last one.
+- **Local smart replies and bot:** choose a suggested reply or ask the built-in assistant. It uses lightweight rules, is not a generative AI model, and sends no conversation content to an external provider.
+- **Message retention:** new messages expire after the server's configured retention period (7 days by default). Expiration removes message content, reactions, receipts and unreferenced attachments.
+- **Delivery and read receipts:** see whether your direct messages were delivered/read, and delivery/read counts for room messages.
 - **Files and images:** attach with the 📎 button, paste, or drag and drop (up to 10 MB). Images show inline, and you can click one to enlarge it.
 - **Formatting:** `**bold**`, `*italic*`, `~~strike~~`, `` `code` ``, ```` ```code blocks``` ````, and clickable links.
 - **@mentions** with autocomplete. Messages that mention you are highlighted.
@@ -35,6 +38,7 @@ A real-time chat app built with ASP.NET Core, SignalR and .NET 10. It has a brow
 - **Encryption at rest:** message content is stored with AES-256-GCM.
 - **Rate limiting:** login and register allow 10 requests per minute per IP, and chat actions are limited per user (bursts of 8, then 2 per second).
 - **Persistence:** SQLite through Entity Framework Core. Databases from earlier versions are upgraded automatically on startup, keeping existing accounts and messages.
+- **Retention:** `MessageRetention:Days` controls the fixed retention period for new messages (1–365 days). Expired messages are cleaned up in the background.
 - **Safe uploads:** files get random 128-bit IDs. Only PNG, JPEG, GIF and WebP display inline; every other type, SVG included, downloads as a file.
 - **Console client** for rooms, DMs, history and search.
 
@@ -158,7 +162,10 @@ Conversations are addressed as `room:<name>` or `dm:<username>`.
 | `JoinRoom(room)` | View a room. Returns its members and latest messages. |
 | `LeaveRoom()` | Stop viewing a room (used while a DM is open). |
 | `GetHistory(conversation, beforeId)` | Page of 50 messages older than `beforeId` (or the latest). |
-| `SendMessage({ conversation, content, replyToId, attachmentId })` | Send a message. Returns it. |
+| `SendMessage({ conversation, content, replyToId, attachmentId })` | Send a message. New messages expire after the configured retention period. |
+| `GetSmartReplies(conversation)` | Get local rule-based reply suggestions based on the latest incoming message. |
+| `AskAssistant(conversation, prompt)` | Ask the local rule-based assistant (up to 1,000 characters); the response is private and is not saved to chat history. |
+| `MarkConversationRead(conversation, throughMessageId)` | Mark incoming messages through the given ID as read. |
 | `EditMessage(id, content)`, `DeleteMessage(id)` | Change or remove your own message. |
 | `ToggleReaction(id, emoji)` | Add or remove your reaction. |
 | `Search(query)` | Search rooms and your DMs (up to 30 results). |
@@ -167,7 +174,7 @@ Conversations are addressed as `room:<name>` or `dm:<username>`.
 | `SetPresenceStatus(status)` | Set Available, Away or Busy. |
 | `GetPresences(usernames)` | Get status and last-seen metadata for up to 100 users. |
 
-**Hub events (server → client):** `MessageReceived`, `MessageUpdated` (edits, deletes, reactions), `PresenceChanged`, `PresenceStatusChanged`, `OnlineUsersChanged`, `UserTyping`, `RoomCreated`.
+**Hub events (server → client):** `MessageReceived`, `MessageUpdated` (edits, deletes, reactions), `MessageReceiptUpdated`, `PresenceChanged`, `PresenceStatusChanged`, `OnlineUsersChanged`, `UserTyping`, `RoomCreated`.
 
 ## Configuration
 
@@ -180,6 +187,7 @@ Settings are in `VesperaHub.Server/appsettings.json`:
 | `Jwt:Key` | Token signing key (at least 32 characters) |
 | `Jwt:LifetimeHours` | How long a login lasts |
 | `Encryption:Key` | Base64-encoded 32-byte AES key for messages at rest |
+| `MessageRetention:Days` | Fixed message lifetime for new messages (default `7`, allowed `1`–`365`) |
 
 You can override any setting with environment variables, using `__` as the separator (for example `Jwt__Key`), or with `dotnet user-secrets`. To reset all data, stop the server and delete `vesperahub.db` and the `App_Data` folder.
 
