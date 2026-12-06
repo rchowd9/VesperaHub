@@ -27,7 +27,8 @@ public class ChatHub(
     MessageMapper mapper,
     PresenceTracker presence,
     VoicePresenceTracker voicePresence,
-    ChatRateLimiter rateLimiter) : Hub
+    ChatRateLimiter rateLimiter,
+    SmartReplyService smartReplies) : Hub
 {
     public const int MaxMessageLength = 4000;
     private const int PageSize = 50;
@@ -166,6 +167,37 @@ public class ChatHub(
         return await LoadPage(conv, beforeId);
     }
 
+    public async Task<IReadOnlyList<string>> GetSmartReplies(string conversation)
+    {
+        var conv = await ResolveConversation(conversation);
+        string? encrypted = await ConversationMessages(conv)
+            .Where(m => m.DeletedAt == null && (m.ExpiresAt == null || m.ExpiresAt > DateTime.UtcNow) && m.SenderId != UserId)
+            .OrderByDescending(m => m.Id)
+            .Select(m => m.EncryptedContent)
+            .FirstOrDefaultAsync();
+        return smartReplies.Suggest(encrypted is null ? "" : crypto.Decrypt(encrypted));
+    }
+
+    public async Task<string> AskAssistant(string conversation, string prompt)
+    {
+        EnsureNotFlooding();
+        var conv = await ResolveConversation(conversation);
+        prompt = (prompt ?? "").Trim();
+        if (prompt.Length == 0)
+            throw new HubException("Enter a question or message for the assistant.");
+        if (prompt.Length > 1000)
+            throw new HubException("Assistant prompts must be 1,000 characters or fewer.");
+
+        var encryptedContext = await ConversationMessages(conv)
+            .Where(m => m.DeletedAt == null && (m.ExpiresAt == null || m.ExpiresAt > DateTime.UtcNow))
+            .OrderByDescending(m => m.Id)
+            .Select(m => m.EncryptedContent)
+            .Take(8)
+            .ToListAsync();
+        var context = encryptedContext.Select(crypto.Decrypt).Reverse().ToList();
+        return smartReplies.Respond(prompt, context);
+    }
+
     /// <summary>Returns the usernames the caller has exchanged direct messages with.</summary>
     public async Task<IReadOnlyList<string>> GetConversations()
     {
@@ -240,11 +272,13 @@ public class ChatHub(
             SenderId = me,
             EncryptedContent = crypto.Encrypt(text),
             SentAt = DateTime.UtcNow,
+            ExpiresAt = DateTime.UtcNow.Add(MessageRetentionService.RetentionPeriod),
             ReplyToId = request.ReplyToId,
             AttachmentId = request.AttachmentId,
         };
         db.Messages.Add(message);
         await db.SaveChangesAsync();
+        await CreateDeliveryReceipts(message.Id, conv, me);
 
         var dto = await LoadDto(message.Id);
         await Broadcast("MessageReceived", dto);
@@ -440,13 +474,16 @@ public class ChatHub(
     private IQueryable<Message> ConversationMessages(Conversation conv)
     {
         if (conv.VoiceChannel is { } voice)
-            return db.Messages.Where(m => m.VoiceChannelId == voice.Id);
+            return db.Messages.Where(m => m.VoiceChannelId == voice.Id &&
+                (m.ExpiresAt == null || m.ExpiresAt > DateTime.UtcNow));
 
         if (conv.Room is { } room)
-            return db.Messages.Where(m => m.RoomId == room.Id);
+            return db.Messages.Where(m => m.RoomId == room.Id &&
+                (m.ExpiresAt == null || m.ExpiresAt > DateTime.UtcNow));
 
         int me = UserId, other = conv.Other!.Id;
         return db.Messages.Where(m => m.RoomId == null &&
+            (m.ExpiresAt == null || m.ExpiresAt > DateTime.UtcNow) &&
             ((m.SenderId == me && m.RecipientId == other) || (m.SenderId == other && m.RecipientId == me)));
     }
 
@@ -462,18 +499,111 @@ public class ChatHub(
             .ToListAsync();
 
         bool hasMore = page.Count > PageSize;
-        var messages = page.Take(PageSize).Reverse().Select(mapper.ToDto).ToList();
-        return new HistoryPage(messages, hasMore);
+        var selected = page.Take(PageSize).ToList();
+        await MarkRead(conv, selected);
+        var ids = selected.Select(m => m.Id).ToArray();
+        var messages = await MessageMapper.WithDetails(ConversationMessages(conv).Where(m => ids.Contains(m.Id)))
+            .OrderBy(m => m.Id)
+            .ToListAsync();
+        return new HistoryPage(messages.Select(mapper.ToDto).ToList(), hasMore);
     }
 
     private async Task<MessageDto> LoadDto(long id) =>
         mapper.ToDto(await MessageMapper.WithDetails(db.Messages.Where(m => m.Id == id)).FirstAsync());
 
+    private async Task CreateDeliveryReceipts(long messageId, Conversation conv, int senderId)
+    {
+        var recipients = new Dictionary<int, bool>();
+        if (conv.Other is { } other)
+        {
+            bool online = presence.OnlineUsers().Contains(other.Username, StringComparer.OrdinalIgnoreCase);
+            recipients[other.Id] = online;
+        }
+        else
+        {
+            IEnumerable<string> names = conv.VoiceChannel is { } voice
+                ? voicePresence.UsersInChannel($"{voice.Room.Name}:{voice.Name}").Select(x => x.User)
+                : presence.OnlineUsers();
+            string[] onlineNames = names.Where(name => !name.Equals(Username, StringComparison.OrdinalIgnoreCase)).ToArray();
+            var users = await db.Users
+                .Where(u => onlineNames.Contains(u.Username))
+                .Select(u => new { u.Id, u.Username })
+                .ToListAsync();
+            foreach (var user in users)
+                recipients[user.Id] = true;
+        }
+
+        if (recipients.Count == 0)
+            return;
+
+        DateTime? deliveredAt = DateTime.UtcNow;
+        foreach (var (userId, online) in recipients)
+            db.MessageReceipts.Add(new MessageReceipt
+            {
+                MessageId = messageId,
+                UserId = userId,
+                DeliveredAt = online ? deliveredAt : null,
+            });
+        await db.SaveChangesAsync();
+    }
+
+    private async Task MarkRead(Conversation conv, IReadOnlyList<Message> messages)
+    {
+        DateTime now = DateTime.UtcNow;
+        var incoming = messages
+            .Where(m => m.SenderId != UserId && m.DeletedAt == null && (m.ExpiresAt == null || m.ExpiresAt > now))
+            .ToList();
+        if (incoming.Count == 0)
+            return;
+
+        long[] ids = incoming.Select(m => m.Id).ToArray();
+        var receipts = await db.MessageReceipts
+            .Where(r => r.UserId == UserId && ids.Contains(r.MessageId))
+            .ToDictionaryAsync(r => r.MessageId);
+        var changed = new List<MessageReceipt>();
+        foreach (var message in incoming)
+        {
+            if (!receipts.TryGetValue(message.Id, out var receipt))
+            {
+                receipt = new MessageReceipt
+                {
+                    MessageId = message.Id,
+                    UserId = UserId,
+                    DeliveredAt = now,
+                    ReadAt = now,
+                };
+                db.MessageReceipts.Add(receipt);
+                changed.Add(receipt);
+                continue;
+            }
+
+            if (receipt.DeliveredAt is null || receipt.ReadAt is null)
+            {
+                receipt.DeliveredAt ??= now;
+                receipt.ReadAt ??= now;
+                changed.Add(receipt);
+            }
+        }
+
+        if (changed.Count == 0)
+            return;
+        await db.SaveChangesAsync();
+
+        var senders = incoming.ToDictionary(m => m.Id, m => m.Sender.Username);
+        foreach (var receipt in changed)
+        {
+            string sender = senders[receipt.MessageId];
+            await Clients.User(sender).SendAsync("MessageReceiptUpdated",
+                new MessageReceiptUpdateDto(receipt.MessageId, Username, receipt.DeliveredAt, receipt.ReadAt));
+        }
+    }
+
     private async Task<Message> FindAccessibleMessage(long id)
     {
         int me = UserId;
         return await db.Messages.FirstOrDefaultAsync(m =>
-                   m.Id == id && (m.RoomId != null || m.VoiceChannelId != null || m.SenderId == me || m.RecipientId == me))
+                   m.Id == id && (m.ExpiresAt == null || m.ExpiresAt > DateTime.UtcNow) &&
+                   (m.RoomId != null || m.VoiceChannelId != null || m.SenderId == me || m.RecipientId == me))
                ?? throw new HubException("Message not found.");
     }
 
