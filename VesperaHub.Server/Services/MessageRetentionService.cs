@@ -1,7 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using VesperaHub.Server.Data;
-using VesperaHub.Server.Options;
 
 namespace VesperaHub.Server.Services;
 
@@ -9,7 +7,6 @@ public sealed class MessageRetentionService(
     IServiceScopeFactory scopeFactory,
     EncryptionService crypto,
     IWebHostEnvironment environment,
-    IOptions<MessageRetentionOptions> retentionOptions,
     ILogger<MessageRetentionService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
