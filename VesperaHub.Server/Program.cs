@@ -35,11 +35,13 @@ builder.Services.AddDbContext<VesperaDbContext>(o => o.UseSqlite(sqlite.ToString
 builder.Services.AddSingleton<EncryptionService>();
 builder.Services.AddSingleton<MessageMapper>();
 builder.Services.AddSingleton<ChatRateLimiter>();
+builder.Services.AddSingleton<SmartReplyService>();
 builder.Services.AddSingleton<PresenceTracker>();
 builder.Services.AddSingleton<VoicePresenceTracker>();
 builder.Services.AddSingleton<TokenService>();
 builder.Services.AddSingleton<GoogleLoginHandoff>();
 builder.Services.AddScoped<EmailVerificationService>();
+builder.Services.AddHostedService<MessageRetentionService>();
 builder.Services.AddSingleton<IUserIdProvider, NameUserIdProvider>();
 
 builder.Services.AddSignalR(o => o.EnableDetailedErrors = builder.Environment.IsDevelopment());

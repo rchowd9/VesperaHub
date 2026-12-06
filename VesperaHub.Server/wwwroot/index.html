@@ -129,6 +129,7 @@
         <button id="context-cancel" class="icon-btn" title="Cancel" aria-label="Cancel">✕</button>
       </div>
 
+      <div id="assistant-panel" class="assistant-panel" hidden></div>
       <form id="composer" class="composer">
         <div class="composer-field">
           <ul id="mention-popup" class="mention-popup" hidden></ul>
@@ -141,6 +142,7 @@
             </div>
             <textarea id="composer-input" rows="1" maxlength="4000" placeholder="Message" aria-label="Message"></textarea>
             <div class="composer-actions">
+              <button type="button" id="assistant-btn" class="icon-btn assistant-btn" title="Get smart replies or ask the local bot" aria-label="Smart replies or local bot">✨</button>
               <button type="button" id="attach-btn" class="icon-btn attach" title="Attach a file (or paste / drag and drop)" aria-label="Attach file">＋</button>
               <input id="file-input" type="file" hidden>
               <button id="send-btn" class="send-btn" title="Send message" aria-label="Send message">➤</button>
@@ -148,7 +150,7 @@
           </div>
         </div>
       </form>
-      <p class="composer-hint muted"><span id="draft-status">Enter to send · Shift+Enter for a new line</span><span>↑ to edit · @ to mention</span></p>
+      <p class="composer-hint muted"><span id="draft-status">Enter to send · Shift+Enter for a new line</span><span>Messages expire after 7 days</span><span>↑ to edit · @ to mention</span></p>
 
       <div id="drop-overlay" class="drop-overlay" hidden>Drop a file to upload</div>
     </main>
@@ -199,6 +201,6 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
-  <script src="js/app.js?v=pins-threads-1"></script>
+  <script src="js/app.js?v=assistant-retention-receipts-1"></script>
 </body>
 </html>

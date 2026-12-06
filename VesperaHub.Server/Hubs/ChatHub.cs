@@ -222,7 +222,8 @@ public class ChatHub(
 
         int me = UserId;
         var candidates = await db.Messages.AsNoTracking()
-            .Where(m => m.DeletedAt == null && (m.RoomId != null || m.VoiceChannelId != null || m.SenderId == me || m.RecipientId == me))
+            .Where(m => m.DeletedAt == null && (m.ExpiresAt == null || m.ExpiresAt > DateTime.UtcNow) &&
+                (m.RoomId != null || m.VoiceChannelId != null || m.SenderId == me || m.RecipientId == me))
             .OrderByDescending(m => m.Id)
             .Take(SearchScanLimit)
             .Select(m => new { m.Id, m.EncryptedContent })
