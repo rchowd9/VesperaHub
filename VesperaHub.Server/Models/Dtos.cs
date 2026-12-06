@@ -19,6 +19,8 @@ public record PresenceSnapshotDto(string User, string Status, DateTime? LastSeen
 public record AttachmentDto(Guid Id, string Url, string FileName, string ContentType, long Size, bool IsImage);
 public record ReplyPreviewDto(long Id, string Sender, string Snippet);
 public record ReactionDto(string Emoji, IReadOnlyList<string> Users);
+public record MessageReceiptDto(string User, DateTime? DeliveredAt, DateTime? ReadAt);
+public record MessageReceiptUpdateDto(long MessageId, string User, DateTime? DeliveredAt, DateTime? ReadAt);
 
 /// <summary>
 /// A message in a room (<see cref="Room"/> set) or a direct message (<see cref="Recipient"/> set).
@@ -32,12 +34,14 @@ public record MessageDto(
     string? Recipient,
     string Content,
     DateTime SentAt,
+    DateTime? ExpiresAt,
     DateTime? EditedAt,
     bool Deleted,
     bool Pinned,
     ReplyPreviewDto? ReplyTo,
     AttachmentDto? Attachment,
-    IReadOnlyList<ReactionDto> Reactions);
+    IReadOnlyList<ReactionDto> Reactions,
+    IReadOnlyList<MessageReceiptDto> Receipts);
 
 public record HistoryPage(IReadOnlyList<MessageDto> Messages, bool HasMore);
 public record JoinRoomResult(string Room, IReadOnlyList<string> Members, HistoryPage History);

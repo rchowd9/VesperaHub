@@ -20,6 +20,7 @@ public sealed class MessageMapper(EncryptionService crypto)
         .Include(m => m.Attachment)
         .Include(m => m.ReplyTo).ThenInclude(r => r!.Sender)
         .Include(m => m.Reactions).ThenInclude(r => r.User)
+        .Include(m => m.Receipts).ThenInclude(r => r.User)
         .AsSplitQuery();
 
     public MessageDto ToDto(Message m)
@@ -50,12 +51,20 @@ public sealed class MessageMapper(EncryptionService crypto)
             m.Recipient?.Username,
             deleted ? "" : crypto.Decrypt(m.EncryptedContent),
             AsUtc(m.SentAt),
+            m.ExpiresAt is { } expires ? AsUtc(expires) : null,
             m.EditedAt is { } edited ? AsUtc(edited) : null,
             deleted,
             m.Pinned,
             reply,
             deleted || m.Attachment is null ? null : ToDto(m.Attachment),
-            reactions);
+            reactions,
+            m.Receipts
+                .OrderBy(r => r.User.Username, StringComparer.OrdinalIgnoreCase)
+                .Select(r => new MessageReceiptDto(
+                    r.User.Username,
+                    r.DeliveredAt is { } delivered ? AsUtc(delivered) : null,
+                    r.ReadAt is { } read ? AsUtc(read) : null))
+                .ToList());
     }
 
     public static AttachmentDto ToDto(Attachment a) =>

@@ -56,6 +56,7 @@ public class Message
 
     public string EncryptedContent { get; set; } = "";
     public DateTime SentAt { get; set; }
+    public DateTime? ExpiresAt { get; set; }
     public DateTime? EditedAt { get; set; }
     public DateTime? DeletedAt { get; set; }
     public bool Pinned { get; set; }
@@ -68,6 +69,7 @@ public class Message
     public Attachment? Attachment { get; set; }
 
     public List<Reaction> Reactions { get; set; } = [];
+    public List<MessageReceipt> Receipts { get; set; } = [];
 }
 
 /// <summary>An uploaded file. Stored on disk under App_Data/uploads with a random name.</summary>
@@ -90,4 +92,14 @@ public class Reaction
     public int UserId { get; set; }
     public User User { get; set; } = null!;
     public string Emoji { get; set; } = "";
+}
+
+public class MessageReceipt
+{
+    public long MessageId { get; set; }
+    public Message Message { get; set; } = null!;
+    public int UserId { get; set; }
+    public User User { get; set; } = null!;
+    public DateTime? DeliveredAt { get; set; }
+    public DateTime? ReadAt { get; set; }
 }

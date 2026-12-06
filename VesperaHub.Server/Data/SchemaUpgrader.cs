@@ -68,6 +68,18 @@ public static class SchemaUpgrader
             """);
 
         db.Database.ExecuteSqlRaw("""
+            CREATE TABLE IF NOT EXISTS "MessageReceipts" (
+                "MessageId" INTEGER NOT NULL,
+                "UserId" INTEGER NOT NULL,
+                "DeliveredAt" TEXT NULL,
+                "ReadAt" TEXT NULL,
+                CONSTRAINT "PK_MessageReceipts" PRIMARY KEY ("MessageId", "UserId"),
+                CONSTRAINT "FK_MessageReceipts_Messages_MessageId" FOREIGN KEY ("MessageId") REFERENCES "Messages" ("Id") ON DELETE CASCADE,
+                CONSTRAINT "FK_MessageReceipts_Users_UserId" FOREIGN KEY ("UserId") REFERENCES "Users" ("Id") ON DELETE CASCADE
+            );
+            """);
+
+        db.Database.ExecuteSqlRaw("""
             CREATE TABLE IF NOT EXISTS "VoiceChannels" (
                 "Id" INTEGER NOT NULL CONSTRAINT "PK_VoiceChannels" PRIMARY KEY AUTOINCREMENT,
                 "RoomId" INTEGER NOT NULL,
@@ -99,6 +111,7 @@ public static class SchemaUpgrader
             ("PinnedAt", """ALTER TABLE "Messages" ADD COLUMN "PinnedAt" TEXT NULL"""),
             ("ReplyToId", """ALTER TABLE "Messages" ADD COLUMN "ReplyToId" INTEGER NULL REFERENCES "Messages" ("Id")"""),
             ("AttachmentId", """ALTER TABLE "Messages" ADD COLUMN "AttachmentId" TEXT NULL REFERENCES "Attachments" ("Id")"""),
+            ("ExpiresAt", """ALTER TABLE "Messages" ADD COLUMN "ExpiresAt" TEXT NULL"""),
         };
 
         foreach (var (name, sql) in newColumns)
@@ -110,8 +123,10 @@ public static class SchemaUpgrader
 
         db.Database.ExecuteSqlRaw("""CREATE INDEX IF NOT EXISTS "IX_Messages_ReplyToId" ON "Messages" ("ReplyToId")""");
         db.Database.ExecuteSqlRaw("""CREATE INDEX IF NOT EXISTS "IX_Messages_AttachmentId" ON "Messages" ("AttachmentId")""");
+        db.Database.ExecuteSqlRaw("""CREATE INDEX IF NOT EXISTS "IX_Messages_ExpiresAt" ON "Messages" ("ExpiresAt")""");
         db.Database.ExecuteSqlRaw("""CREATE INDEX IF NOT EXISTS "IX_Messages_VoiceChannelId_Id" ON "Messages" ("VoiceChannelId", "Id")""");
         db.Database.ExecuteSqlRaw("""CREATE INDEX IF NOT EXISTS "IX_Reactions_UserId" ON "Reactions" ("UserId")""");
         db.Database.ExecuteSqlRaw("""CREATE INDEX IF NOT EXISTS "IX_Attachments_UploaderId" ON "Attachments" ("UploaderId")""");
+        db.Database.ExecuteSqlRaw("""CREATE INDEX IF NOT EXISTS "IX_MessageReceipts_UserId" ON "MessageReceipts" ("UserId")""");
     }
 }

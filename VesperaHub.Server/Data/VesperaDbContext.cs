@@ -11,6 +11,7 @@ public class VesperaDbContext(DbContextOptions<VesperaDbContext> options) : DbCo
     public DbSet<Message> Messages => Set<Message>();
     public DbSet<Attachment> Attachments => Set<Attachment>();
     public DbSet<Reaction> Reactions => Set<Reaction>();
+    public DbSet<MessageReceipt> MessageReceipts => Set<MessageReceipt>();
 
     protected override void OnModelCreating(ModelBuilder model)
     {
@@ -60,6 +61,7 @@ public class VesperaDbContext(DbContextOptions<VesperaDbContext> options) : DbCo
             e.HasIndex(m => new { m.RoomId, m.Id });
             e.HasIndex(m => new { m.VoiceChannelId, m.Id });
             e.HasIndex(m => new { m.SenderId, m.RecipientId });
+            e.HasIndex(m => m.ExpiresAt);
         });
 
         model.Entity<Attachment>(e =>
@@ -72,6 +74,13 @@ public class VesperaDbContext(DbContextOptions<VesperaDbContext> options) : DbCo
         {
             e.HasKey(r => new { r.MessageId, r.UserId, r.Emoji });
             e.HasOne(r => r.Message).WithMany(m => m.Reactions).HasForeignKey(r => r.MessageId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(r => r.User).WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<MessageReceipt>(e =>
+        {
+            e.HasKey(r => new { r.MessageId, r.UserId });
+            e.HasOne(r => r.Message).WithMany(m => m.Receipts).HasForeignKey(r => r.MessageId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(r => r.User).WithMany().HasForeignKey(r => r.UserId).OnDelete(DeleteBehavior.Cascade);
         });
     }
