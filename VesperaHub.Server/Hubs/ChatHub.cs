@@ -178,7 +178,7 @@ public class ChatHub(
             .OrderByDescending(m => m.Id)
             .Take(PageSize)
             .ToListAsync();
-        await MarkRead(conv, messages);
+        await MarkRead(messages);
     }
 
     public async Task<IReadOnlyList<string>> GetSmartReplies(string conversation)
@@ -515,7 +515,7 @@ public class ChatHub(
 
         bool hasMore = page.Count > PageSize;
         var selected = page.Take(PageSize).ToList();
-        await MarkRead(conv, selected);
+        await MarkRead(selected);
         var ids = selected.Select(m => m.Id).ToArray();
         var messages = await MessageMapper.WithDetails(ConversationMessages(conv).Where(m => ids.Contains(m.Id)))
             .OrderBy(m => m.Id)
@@ -562,7 +562,7 @@ public class ChatHub(
         await db.SaveChangesAsync();
     }
 
-    private async Task MarkRead(Conversation conv, IReadOnlyList<Message> messages)
+    private async Task MarkRead(IReadOnlyList<Message> messages)
     {
         DateTime now = DateTime.UtcNow;
         var incoming = messages

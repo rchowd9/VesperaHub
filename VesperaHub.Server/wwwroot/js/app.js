@@ -27,7 +27,6 @@ const state = {
   mentions: new Set(),      // keys with an unread @mention
   messages: new Map(),      // id -> MessageDto (current conversation)
   order: [],                // ids, oldest first
-  expiringMessages: new Set(),
   hasMore: false,
   loadingOlder: false,
   replyTo: null,            // MessageDto being replied to
@@ -72,6 +71,12 @@ function keyOf(m) {
   return dmKey(isMe(m.sender) ? m.recipient : m.sender);
 }
 
+function markConversationRead(messageId) {
+  if (!state.connection || !state.current) return;
+  state.connection.invoke("MarkConversationRead", state.current, Number(messageId))
+    .catch((err) => appendNotice(`Couldn't update read status: ${hubError(err)}`, true));
+}
+
 function expireVisibleMessages() {
   const now = Date.now();
   let changed = false;
@@ -79,7 +84,6 @@ function expireVisibleMessages() {
     const message = state.messages.get(id);
     if (message?.expiresAt && new Date(message.expiresAt).getTime() <= now) {
       state.messages.delete(id);
-      state.expiringMessages.delete(id);
       changed = true;
     }
   }
@@ -472,7 +476,11 @@ async function loadOlder() {
 $("messages").addEventListener("scroll", () => {
   const list = $("messages");
   if (list.scrollTop < 120) loadOlder();
-  if (isNearBottom()) $("jump-btn").hidden = true;
+  if (isNearBottom()) {
+    $("jump-btn").hidden = true;
+    const lastId = state.order[state.order.length - 1];
+    if (lastId && !document.hidden) markConversationRead(lastId);
+  }
 });
 
 $("jump-btn").addEventListener("click", () => scrollToBottom());
@@ -530,6 +538,7 @@ function onMessageReceived(m) {
 
   if (sameKey(key, state.current)) {
     if (!state.messages.has(m.id)) appendMessage(m);
+    if (!mine && !document.hidden && isNearBottom()) markConversationRead(m.id);
     removeTypingUser(m.sender);
   } else if (!mine) {
     state.unread.set(key, (state.unread.get(key) ?? 0) + 1);
@@ -633,7 +642,6 @@ function buildMessage(m, prev) {
 
   const li = el("li", { className: "message" });
   li.dataset.id = m.id;
-  if (m.expiresAt) state.expiringMessages.add(m.id);
   if (continued) li.classList.add("continued");
   if (mine) li.classList.add("mine");
   if (!mine && !m.deleted && mentionsMe(m.content)) li.classList.add("mentioned");

@@ -45,7 +45,6 @@ public sealed class MessageRetentionService(
         using var scope = scopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<VesperaDbContext>();
         DateTime now = DateTime.UtcNow;
-        DateTime expirationCutoff = now.AddDays(-retentionOptions.Value.Days);
         var expired = await db.Messages
             .Where(m => m.DeletedAt == null && m.ExpiresAt <= now)
             .OrderBy(m => m.ExpiresAt)
