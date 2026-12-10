@@ -28,6 +28,8 @@ public static class SchemaUpgrader
             ("EmailVerified", """ALTER TABLE "Users" ADD COLUMN "EmailVerified" INTEGER NOT NULL DEFAULT 1"""),
             ("EmailVerificationTokenHash", """ALTER TABLE "Users" ADD COLUMN "EmailVerificationTokenHash" TEXT NULL"""),
             ("EmailVerificationExpiresAt", """ALTER TABLE "Users" ADD COLUMN "EmailVerificationExpiresAt" TEXT NULL"""),
+            ("PasswordResetTokenHash", """ALTER TABLE "Users" ADD COLUMN "PasswordResetTokenHash" TEXT NULL"""),
+            ("PasswordResetExpiresAt", """ALTER TABLE "Users" ADD COLUMN "PasswordResetExpiresAt" TEXT NULL"""),
             ("GoogleSubject", """ALTER TABLE "Users" ADD COLUMN "GoogleSubject" TEXT NULL"""),
             ("GooglePictureUrl", """ALTER TABLE "Users" ADD COLUMN "GooglePictureUrl" TEXT NULL"""),
             ("ProfilePictureId", """ALTER TABLE "Users" ADD COLUMN "ProfilePictureId" TEXT NULL"""),

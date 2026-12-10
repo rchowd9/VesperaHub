@@ -11,6 +11,8 @@ public class User
     public bool EmailVerified { get; set; }
     public string? EmailVerificationTokenHash { get; set; }
     public DateTime? EmailVerificationExpiresAt { get; set; }
+    public string? PasswordResetTokenHash { get; set; }
+    public DateTime? PasswordResetExpiresAt { get; set; }
     public string? GoogleSubject { get; set; }
     public string? GooglePictureUrl { get; set; }
     public Guid? ProfilePictureId { get; set; }

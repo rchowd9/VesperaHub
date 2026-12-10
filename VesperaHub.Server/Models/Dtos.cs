@@ -4,6 +4,7 @@ public record AuthRequest(string Username, string Password);
 public record RegisterRequest(string Username, string Password, string Email);
 public record AuthResponse(string Token, string Username, DateTime ExpiresAt);
 public record EmailRequest(string Email);
+public record ResetPasswordRequest(string Token, string Password);
 public record GoogleExchangeRequest(string Code);
 public record ProfileDto(string Username, string? Email, bool EmailVerified, string? AvatarUrl);
 public record AvatarRequest(Guid AttachmentId);

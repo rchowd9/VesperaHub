@@ -15,7 +15,7 @@ namespace VesperaHub.Server.Hubs;
 /// Conversations are addressed as "room:&lt;name&gt;", "voice:&lt;room&gt;:&lt;channel&gt;" or "dm:&lt;username&gt;".
 ///
 /// Client → server: JoinRoom, GetHistory, SendMessage, EditMessage, DeleteMessage, ToggleReaction,
-///                  Search, GetConversations, Typing.
+///                  Search, GetConversations, Typing, TogglePin, GetPinnedMessages.
 /// Server → client: MessageReceived, MessageUpdated, PresenceChanged, OnlineUsersChanged,
 ///                  UserTyping, RoomCreated.
 ///
