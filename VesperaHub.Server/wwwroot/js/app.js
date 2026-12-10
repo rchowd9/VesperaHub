@@ -2121,6 +2121,10 @@ function formatSize(bytes) {
    Boot
    ============================================================ */
 async function boot() {
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  }
+
   if (typeof signalR === "undefined") {
   const error = $("auth-error");
   error.textContent = "Couldn't load the SignalR library. Check your internet connection and reload.";
