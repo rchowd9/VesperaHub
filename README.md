@@ -30,6 +30,7 @@ A real-time chat app built with ASP.NET Core, SignalR and .NET 10. It has a brow
 
 **Accounts and profiles**
 - **Email verification:** new password accounts must verify their email before signing in. Verification links expire after 24 hours; existing accounts are preserved during the schema upgrade.
+- **Password reset:** verified password accounts can request a single-use reset link by email.
 - **Google sign-in:** sign in or create an account with a verified Google email.
 - **Profile pictures:** upload a PNG, JPEG, GIF, or WebP picture; Google profile photos are used until you upload one.
 
@@ -143,6 +144,9 @@ Replies, reactions, edits and uploads are only available in the web app.
 | `POST` | `/api/auth/login` | none | Log in with `{ "username", "password" }`. Returns `{ "token", "username", "expiresAt" }` for verified accounts. |
 | `GET` | `/api/auth/verify?token=...` | none | Confirm an email verification link. |
 | `POST` | `/api/auth/resend-verification` | none | Request another verification link. Body: `{ "email" }`. |
+| `POST` | `/api/auth/forgot-password` | none | Request a password reset link. Body: `{ "email" }`. |
+| `GET` | `/api/auth/reset-password?token=...` | none | Open the password reset form. |
+| `POST` | `/api/auth/reset-password` | none | Set a new password using a valid reset token. |
 | `GET` | `/api/auth/google` | none | Start Google sign-in (when configured). |
 | `GET` | `/api/profile` | JWT | Get the signed-in user's profile. |
 | `POST` | `/api/profile/avatar` | JWT | Set an uploaded image as the profile picture. |
@@ -210,4 +214,4 @@ This is a learning project, not a hardened production service:
 - The keys in `appsettings.json` are **development keys**. Replace them with your own, stored outside source control, before deploying anywhere.
 - Messages are encrypted **at rest**, and HTTPS protects them in transit. They are **not end-to-end encrypted**: the server can read them.
 - Uploaded files are **not encrypted** on disk, and anyone who has a file's link can download it.
-- There is no email verification, password reset or moderation.
+- There is no moderation.
