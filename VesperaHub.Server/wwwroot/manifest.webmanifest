@@ -1,0 +1,17 @@
+{
+  "name": "Vespera Hub",
+  "short_name": "Vespera",
+  "description": "Real-time rooms and direct messages",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#171923",
+  "theme_color": "#7c6cf0",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
