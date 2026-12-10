@@ -249,6 +249,28 @@ $("resend-verification-btn").addEventListener("click", async () => {
   }
 });
 
+$("forgot-password-btn").addEventListener("click", async () => {
+  const error = $("auth-error");
+  const status = $("auth-status");
+  const email = $("auth-email").value.trim();
+  error.hidden = true;
+  status.hidden = true;
+  if (!email) {
+    error.textContent = "Enter your email address first.";
+    error.hidden = false;
+    $("auth-email").focus();
+    return;
+  }
+  try {
+    const result = await api("/api/auth/forgot-password", { method: "POST", json: { email } });
+    status.textContent = result.message;
+    status.hidden = false;
+  } catch (err) {
+    error.textContent = err.message;
+    error.hidden = false;
+  }
+});
+
 $("google-btn").addEventListener("click", () => { window.location.href = "/api/auth/google"; });
 
 $("logout-btn").addEventListener("click", () => logout());
