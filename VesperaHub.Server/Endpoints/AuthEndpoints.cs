@@ -127,6 +127,67 @@ public static partial class AuthEndpoints
             return Results.Ok(new { message = "If that address has an unverified account, a new link has been sent." });
         });
 
+        group.MapPost("/forgot-password", async (
+            EmailRequest req,
+            VesperaDbContext db,
+            EmailVerificationService verification,
+            ILoggerFactory loggerFactory) =>
+        {
+            if (!verification.IsConfigured)
+                return Results.Problem("Password reset email is not configured on this server.", statusCode: StatusCodes.Status503ServiceUnavailable);
+
+            string normalizedEmail = NormalizeEmail(req.Email).ToUpperInvariant();
+            var user = await db.Users.FirstOrDefaultAsync(u =>
+                u.NormalizedEmail == normalizedEmail &&
+                u.EmailVerified &&
+                u.PasswordHash != "");
+            if (user is not null)
+            {
+                try
+                {
+                    await verification.SendPasswordResetAsync(user, db);
+                }
+                catch (Exception ex) when (ex is System.Net.Mail.SmtpException or InvalidOperationException)
+                {
+                    loggerFactory.CreateLogger("Authentication").LogError(ex, "Password reset email could not be sent.");
+                    return Results.Problem("The reset email could not be sent. Try again later.", statusCode: StatusCodes.Status503ServiceUnavailable);
+                }
+            }
+
+            return Results.Ok(new { message = "If that address has a password account, a reset link has been sent." });
+        });
+
+        group.MapGet("/reset-password", (string? token) =>
+        {
+            if (string.IsNullOrWhiteSpace(token) || token.Length > 100)
+                return Results.BadRequest("Invalid password reset link.");
+
+            string safeToken = System.Net.WebUtility.HtmlEncode(token);
+            string html = $$"""
+                <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+                <title>Reset password · Vespera Hub</title>
+                <body style="font:16px system-ui;max-width:480px;margin:12vh auto;padding:24px;color:#242638">
+                <h1>Reset your password</h1>
+                <form method="post" action="/api/auth/reset-password">
+                <input type="hidden" name="token" value="{{safeToken}}">
+                <label>New password<input name="password" type="password" minlength="8" required></label>
+                <button style="display:block;margin-top:12px;padding:10px 16px">Reset password</button>
+                </form></body></html>
+                """;
+            return Results.Content(html, "text/html");
+        });
+
+        group.MapPost("/reset-password", async (
+            string token,
+            string password,
+            VesperaDbContext db,
+            EmailVerificationService verification) =>
+        {
+            if (!await verification.ResetPasswordAsync(token ?? "", password ?? "", db))
+                return Results.Content("<h1>Link expired or invalid</h1><p>Request a new password reset link from Vespera Hub.</p>", "text/html", statusCode: StatusCodes.Status400BadRequest);
+            return Results.Content("<h1>Password reset</h1><p>Your password has been changed. You can now sign in.</p>", "text/html");
+        });
+
         group.MapGet("/verify", (string? token) =>
         {
             if (string.IsNullOrWhiteSpace(token) || token.Length > 100)
