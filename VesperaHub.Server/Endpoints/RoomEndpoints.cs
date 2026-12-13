@@ -10,6 +10,8 @@ namespace VesperaHub.Server.Endpoints;
 
 public static partial class RoomEndpoints
 {
+    private const int MaxChannels = 100;
+
     [GeneratedRegex("^[a-z0-9-]{2,32}$")]
     private static partial Regex RoomNamePattern();
 
@@ -28,6 +30,8 @@ public static partial class RoomEndpoints
             string name = req.Name?.Trim().ToLowerInvariant() ?? "";
             if (!RoomNamePattern().IsMatch(name))
                 return Results.BadRequest(new { error = "Room names must be 2–32 lowercase letters, numbers or dashes." });
+            if (await db.Rooms.CountAsync() >= MaxChannels)
+                return Results.Conflict(new { error = $"A server can have at most {MaxChannels} channels." });
             if (await db.Rooms.AnyAsync(r => r.Name == name))
                 return Results.Conflict(new { error = $"Room '{name}' already exists." });
 
@@ -64,6 +68,8 @@ public static partial class RoomEndpoints
             string name = (req.Name ?? "").Trim().ToLowerInvariant();
             if (!RoomNamePattern().IsMatch(name))
                 return Results.BadRequest(new { error = "Voice channel names must be 2-32 lowercase letters, numbers or dashes." });
+            if (await db.VoiceChannels.CountAsync(v => v.RoomId == room.Id) >= MaxChannels)
+                return Results.Conflict(new { error = $"A room can have at most {MaxChannels} voice channels." });
             if (await db.VoiceChannels.AnyAsync(v => v.RoomId == room.Id && v.Name == name))
                 return Results.Conflict(new { error = $"Voice channel '{name}' already exists." });
             var channel = new VoiceChannel { RoomId = room.Id, Name = name, CreatedAt = DateTime.UtcNow };

@@ -8,6 +8,7 @@
 const REACTIONS = ["👍", "❤️", "😂", "🎉", "😮", "😢", "🔥", "👀"];
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const GROUP_WINDOW_MS = 5 * 60 * 1000;
+const MAX_CHANNELS = 100;
 
 const state = {
   token: null,
@@ -1308,7 +1309,11 @@ async function loadVoiceChannels(room) {
 }
 
 function renderVoiceChannels() {
-  $("voice-count").textContent = state.voiceChannels.length ? String(state.voiceChannels.length) : "";
+  $("voice-count").textContent = `${state.voiceChannels.length}/${MAX_CHANNELS}`;
+  const voiceAtLimit = state.voiceChannels.length >= MAX_CHANNELS;
+  $("new-voice-name").disabled = voiceAtLimit;
+  $("new-voice-form").querySelector("button").disabled = voiceAtLimit;
+  $("new-voice-name").placeholder = voiceAtLimit ? "100 channel limit reached" : "new-voice";
   $("voice-list").replaceChildren(...state.voiceChannels.map((channel) => {
     const joined = state.voiceRoom === keyName(state.current) &&
       state.voiceChannel === channel.name;
@@ -1471,7 +1476,11 @@ async function renegotiateVoicePeer(connectionId) {
 }
 
 function renderRooms() {
-  $("room-count").textContent = String(state.rooms.length);
+  $("room-count").textContent = `${state.rooms.length}/${MAX_CHANNELS}`;
+  const roomAtLimit = state.rooms.length >= MAX_CHANNELS;
+  $("new-room-name").disabled = roomAtLimit;
+  $("new-room-form").querySelector("button").disabled = roomAtLimit;
+  $("new-room-name").placeholder = roomAtLimit ? "100 channel limit reached" : "new-room";
   $("room-list").replaceChildren(...state.rooms.map((room) => {
     const key = roomKey(room.name);
     return navItem({
@@ -1626,6 +1635,11 @@ $("new-room-form").addEventListener("submit", async (e) => {
   const name = field.value.trim().toLowerCase();
   error.hidden = true;
   if (!name) return;
+  if (state.rooms.length >= MAX_CHANNELS) {
+    error.textContent = `A server can have at most ${MAX_CHANNELS} channels.`;
+    error.hidden = false;
+    return;
+  }
   try {
     const room = await api("/api/rooms", { method: "POST", json: { name } });
     if (!state.rooms.some((r) => r.name === room.name)) state.rooms.push(room);
@@ -1644,6 +1658,11 @@ $("new-voice-form").addEventListener("submit", async (e) => {
   const error = $("voice-error");
   error.hidden = true;
   if (!room || !field.value.trim()) return;
+  if (state.voiceChannels.length >= MAX_CHANNELS) {
+    error.textContent = `A room can have at most ${MAX_CHANNELS} voice channels.`;
+    error.hidden = false;
+    return;
+  }
   try {
     await api(`/api/rooms/${encodeURIComponent(room)}/voice`, {
       method: "POST",
