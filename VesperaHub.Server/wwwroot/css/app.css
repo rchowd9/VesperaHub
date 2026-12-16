@@ -107,6 +107,11 @@ input:focus, textarea:focus { border-color: var(--accent); }
 }
 .section-title.flush { padding: 0; }
 .panel-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 10px 6px 16px; }
+.privacy-actions { display: flex; gap: 5px; }
+.privacy-actions button { padding: 5px 8px; font-size: 11px; }
+.blocked-list { list-style: none; margin: 0; padding: 0 12px; }
+.blocked-user { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 4px; border-bottom: 1px solid var(--border); }
+.blocked-user button { padding: 5px 9px; font-size: 12px; }
 
 .nav-list { list-style: none; margin: 0; padding: 0 8px; }
 .nav-list button {
@@ -531,7 +536,7 @@ body {
   .section-heading { padding-right: 10px; }
   .section-title { padding-top: 10px; }
   .conv-header { height: auto; min-height: 56px; }
-  .details-btn { display: none; }
+  .details-btn { display: inline-flex; }
   .search { width: calc(100% - 90px); }
   .messages { padding-top: 8px; }
   .message { margin: 0 4px; grid-template-columns: 34px minmax(0, 1fr); column-gap: 10px; padding-left: 10px; }

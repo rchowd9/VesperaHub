@@ -157,6 +157,7 @@ function loadPrivacyPreferences() {
   state.blockedUsers = new Map(readStoredList(`vespera.blocked.${lc(state.username)}`)
     .filter((name) => name && !isMe(name))
     .map((name) => [lc(name), name]));
+  updatePrivacyControls();
 }
 
 function readStoredList(key) {
@@ -171,6 +172,15 @@ function readStoredList(key) {
 function savePrivacyPreferences() {
   store.set("localStorage", `vespera.hidden.${lc(state.username)}`, JSON.stringify([...state.hiddenMessages]));
   store.set("localStorage", `vespera.blocked.${lc(state.username)}`, JSON.stringify([...state.blockedUsers.values()]));
+  updatePrivacyControls();
+}
+
+function updatePrivacyControls() {
+  const hiddenCount = state.hiddenMessages.size;
+  $("hidden-messages-btn").textContent = hiddenCount ? `Show hidden (${hiddenCount})` : "Show hidden";
+  $("hidden-messages-btn").disabled = hiddenCount === 0;
+  const blockedCount = state.blockedUsers.size;
+  $("blocked-users-btn").textContent = blockedCount ? `Blocked (${blockedCount})` : "Blocked";
 }
 
 function isBlocked(username) {
@@ -860,7 +870,6 @@ function renderBlockedUsers() {
       return el("li", { className: "blocked-user" }, el("span", {}, username), button);
     })
     : [el("li", { className: "pad muted" }, "No blocked users.")]));
-  $("blocked-users-btn").textContent = users.length ? `Blocked (${users.length})` : "Blocked";
 }
 
 function restoreHiddenMessages() {
@@ -1274,6 +1283,10 @@ function applyFormat(format) {
 $("composer").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!state.current || state.uploading) return;
+  if (keyType(state.current) === "dm" && isBlocked(keyName(state.current))) {
+    appendNotice(`Unblock ${keyName(state.current)} before sending them a message.`, true);
+    return;
+  }
   const text = input.value.trim();
   if (!text && !state.attachment) return;
 
@@ -2017,7 +2030,7 @@ document.addEventListener("keydown", (e) => {
 
 $("details-btn").addEventListener("click", () => {
   if (matchMedia("(max-width: 1100px)").matches) {
-    if ($("pinned-panel").hidden && $("thread-panel").hidden && $("search-panel").hidden)
+    if ($("pinned-panel").hidden && $("thread-panel").hidden && $("search-panel").hidden && $("blocked-panel").hidden)
       openPinnedMessages();
     else
       showDetailsPanel("members");
