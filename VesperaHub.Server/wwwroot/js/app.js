@@ -28,6 +28,8 @@ const state = {
   mentions: new Set(),      // keys with an unread @mention
   messages: new Map(),      // id -> MessageDto (current conversation)
   order: [],                // ids, oldest first
+  hiddenMessages: new Set(),
+  blockedUsers: new Map(),
   hasMore: false,
   loadingOlder: false,
   replyTo: null,            // MessageDto being replied to
@@ -148,6 +150,31 @@ function clearSession() {
   state.token = null;
   state.username = null;
   store.remove("sessionStorage", "vespera.session");
+}
+
+function loadPrivacyPreferences() {
+  state.hiddenMessages = new Set(readStoredList(`vespera.hidden.${lc(state.username)}`));
+  state.blockedUsers = new Map(readStoredList(`vespera.blocked.${lc(state.username)}`)
+    .filter((name) => name && !isMe(name))
+    .map((name) => [lc(name), name]));
+}
+
+function readStoredList(key) {
+  try {
+    const values = JSON.parse(store.get("localStorage", key) || "[]");
+    return Array.isArray(values) ? values.filter((value) => typeof value === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function savePrivacyPreferences() {
+  store.set("localStorage", `vespera.hidden.${lc(state.username)}`, JSON.stringify([...state.hiddenMessages]));
+  store.set("localStorage", `vespera.blocked.${lc(state.username)}`, JSON.stringify([...state.blockedUsers.values()]));
+}
+
+function isBlocked(username) {
+  return state.blockedUsers.has(lc(username));
 }
 
 /* ============================================================
@@ -306,6 +333,7 @@ async function startChat() {
     return;
   }
 
+  loadPrivacyPreferences();
   $("auth-view").hidden = true;
   $("chat-view").hidden = false;
   $("me-name").textContent = state.username;
@@ -556,6 +584,7 @@ function renderConversationHeader() {
 function onMessageReceived(m) {
   const key = keyOf(m);
   const mine = isMe(m.sender);
+  if (!mine && isBlocked(m.sender)) return;
   loadAvatarProfiles([m.sender]);
   if (m.recipient) {
     const other = mine ? m.recipient : m.sender;
@@ -612,6 +641,11 @@ function onPresenceChanged(room, users) {
 function renderAllMessages() {
   const list = $("messages");
   const nodes = [];
+  const visible = state.order
+    .map((id) => state.messages.get(id))
+    .filter((message) => message &&
+      !state.hiddenMessages.has(String(message.id)) &&
+      (isMe(message.sender) || !isBlocked(message.sender)));
   if (!state.order.length) {
     const name = keyName(state.current);
     nodes.push(el("li", { className: "empty", id: "empty-state" },
@@ -620,13 +654,14 @@ function renderAllMessages() {
         : keyType(state.current) === "room"
         ? `This is the start of #${name}. Say hello! 👋`
         : `This is the start of your conversation with ${name}.`));
+  } else if (!visible.length) {
+    nodes.push(el("li", { className: "empty" }, "All messages in this conversation are hidden."));
   } else if (!state.hasMore) {
     nodes.push(el("li", { className: "history-note" }, "Beginning of conversation"));
   }
 
   let prev = null;
-  for (const id of state.order) {
-    const m = state.messages.get(id);
+  for (const m of visible) {
     if (!prev || dayKey(prev.sentAt) !== dayKey(m.sentAt)) nodes.push(dayDivider(m.sentAt));
     nodes.push(buildMessage(m, prev));
     prev = m;
@@ -635,6 +670,7 @@ function renderAllMessages() {
 }
 
 function appendMessage(m) {
+  if (state.hiddenMessages.has(String(m.id)) || (!isMe(m.sender) && isBlocked(m.sender))) return;
   const list = $("messages");
   const stick = isNearBottom() || isMe(m.sender);
   $("empty-state")?.remove();
@@ -775,11 +811,63 @@ function buildActions(m) {
   add("↩", "Reply", () => startReply(m));
   add("🧵", "Open thread", () => openThread(m.id));
   add(m.pinned ? "📌" : "📍", m.pinned ? "Unpin message" : "Pin message", () => togglePin(m.id));
+  add("🙈", "Hide message", () => hideMessage(m));
+  if (!isMe(m.sender)) add("🚫", `Block ${m.sender}`, () => blockUser(m.sender));
   if (isMe(m.sender)) {
     add("✎", "Edit", () => startEdit(m.id));
     add("🗑", "Delete", () => deleteMessage(m));
   }
   return bar;
+}
+
+function hideMessage(message) {
+  state.hiddenMessages.add(String(message.id));
+  savePrivacyPreferences();
+  if (state.editingId === message.id) state.editingId = null;
+  if (state.replyTo?.id === message.id) clearComposerContext();
+  renderAllMessages();
+}
+
+function blockUser(username) {
+  if (!username || isMe(username) || isBlocked(username)) return;
+  if (!confirm(`Block ${username}? Their messages will be hidden on this browser.`)) return;
+  state.blockedUsers.set(lc(username), username);
+  savePrivacyPreferences();
+  if (state.replyTo && isBlocked(state.replyTo.sender)) clearComposerContext();
+  if (state.editingId != null && isBlocked(state.messages.get(state.editingId)?.sender))
+    state.editingId = null;
+  renderAllMessages();
+  renderDms();
+  setMembers(state.members);
+  renderBlockedUsers();
+}
+
+function unblockUser(username) {
+  state.blockedUsers.delete(lc(username));
+  savePrivacyPreferences();
+  renderBlockedUsers();
+  renderAllMessages();
+  renderDms();
+  setMembers(state.members);
+}
+
+function renderBlockedUsers() {
+  const users = [...state.blockedUsers.values()].sort((a, b) => a.localeCompare(b));
+  $("blocked-list").replaceChildren(...(users.length
+    ? users.map((username) => {
+      const button = el("button", { type: "button", className: "secondary" }, "Unblock");
+      button.addEventListener("click", () => unblockUser(username));
+      return el("li", { className: "blocked-user" }, el("span", {}, username), button);
+    })
+    : [el("li", { className: "pad muted" }, "No blocked users.")]));
+  $("blocked-users-btn").textContent = users.length ? `Blocked (${users.length})` : "Blocked";
+}
+
+function restoreHiddenMessages() {
+  if (!state.hiddenMessages.size) return;
+  state.hiddenMessages.clear();
+  savePrivacyPreferences();
+  renderAllMessages();
 }
 
 function buildEditBox(m) {
@@ -878,12 +966,20 @@ async function togglePin(id) {
 
 function showDetailsPanel(panel) {
   $("members-panel").hidden = panel !== "members";
+  $("blocked-panel").hidden = panel !== "blocked";
   $("search-panel").hidden = panel !== "search";
   $("thread-panel").hidden = panel !== "thread";
   $("pinned-panel").hidden = panel !== "pinned";
   document.querySelector(".members").classList.toggle("show-search",
-    panel === "search" || panel === "thread" || panel === "pinned");
+    panel === "search" || panel === "thread" || panel === "pinned" || panel === "blocked");
 }
+
+$("blocked-users-btn").addEventListener("click", () => {
+  renderBlockedUsers();
+  showDetailsPanel("blocked");
+});
+$("blocked-close").addEventListener("click", () => showDetailsPanel("members"));
+$("hidden-messages-btn").addEventListener("click", restoreHiddenMessages);
 
 async function openThread(id) {
   state.threadId = id;
@@ -1536,7 +1632,7 @@ function presenceText(name) {
 }
 
 function renderDms() {
-  const names = [...state.dms].sort((a, b) => a.localeCompare(b));
+  const names = [...state.dms].filter((name) => !isBlocked(name)).sort((a, b) => a.localeCompare(b));
   $("dm-count").textContent = names.length ? String(names.length) : "";
   $("dm-empty").hidden = names.length > 0;
   $("dm-list").replaceChildren(...names.map((name) => {
@@ -1557,14 +1653,15 @@ function setMembers(users) {
   state.members = users;
   loadAvatarProfiles(users);
   const isRoom = keyType(state.current) === "room";
-  $("members-title").textContent = isRoom ? `Online — ${users.length}` : "Conversation";
+  const visibleUsers = users.filter((user) => !isBlocked(user));
+  $("members-title").textContent = isRoom ? `Online — ${visibleUsers.length}` : "Conversation";
   if (isRoom) {
     const room = state.rooms.find((r) => r.name === keyName(state.current));
     $("conv-subtitle").textContent = room?.description
       ? `${room.description} · ${users.length} member${users.length === 1 ? "" : "s"}`
       : `${users.length} member${users.length === 1 ? "" : "s"} · Room`;
   }
-  $("member-list").replaceChildren(...users.map((user) => {
+  $("member-list").replaceChildren(...visibleUsers.map((user) => {
     const me = isMe(user);
     const item = navItem({
       label: me ? `${user} (you)` : user,

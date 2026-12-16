@@ -160,8 +160,22 @@
 
     <aside class="members">
       <div id="members-panel">
-        <div class="section-title" id="members-title">Online</div>
+        <div class="panel-header">
+          <span class="section-title flush" id="members-title">Online</span>
+          <div class="privacy-actions">
+            <button id="hidden-messages-btn" type="button" class="secondary" title="Show all hidden messages">Show hidden</button>
+            <button id="blocked-users-btn" type="button" class="secondary" title="Manage blocked users">Blocked</button>
+          </div>
+        </div>
         <ul id="member-list" class="nav-list"></ul>
+      </div>
+      <div id="blocked-panel" hidden>
+        <div class="panel-header">
+          <span class="section-title flush">Blocked users</span>
+          <button id="blocked-close" class="icon-btn" title="Close blocked users" aria-label="Close blocked users">✕</button>
+        </div>
+        <p class="muted small pad">Their messages are hidden on this browser. Unblock someone to show their messages again.</p>
+        <ul id="blocked-list" class="blocked-list"></ul>
       </div>
       <div id="search-panel" hidden>
         <div class="panel-header">
@@ -204,6 +218,6 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/8.0.7/signalr.min.js"></script>
-  <script src="js/app.js?v=assistant-retention-receipts-1"></script>
+  <script src="js/app.js?v=privacy-controls-1"></script>
 </body>
 </html>
