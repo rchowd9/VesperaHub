@@ -30,6 +30,8 @@ public static partial class RoomEndpoints
             string name = req.Name?.Trim().ToLowerInvariant() ?? "";
             if (!RoomNamePattern().IsMatch(name))
                 return Results.BadRequest(new { error = "Room names must be 2–32 lowercase letters, numbers or dashes." });
+            if (ContentModerationService.IsInappropriate(name))
+                return Results.BadRequest(new { error = "Choose a different room name. That name is not allowed." });
             if (await db.Rooms.CountAsync() >= MaxChannels)
                 return Results.Conflict(new { error = $"A server can have at most {MaxChannels} channels." });
             if (await db.Rooms.AnyAsync(r => r.Name == name))
@@ -37,6 +39,8 @@ public static partial class RoomEndpoints
 
             string description = (req.Description ?? "").Trim();
             if (description.Length > 200) description = description[..200];
+            if (ContentModerationService.IsInappropriate(description))
+                return Results.BadRequest(new { error = "Remove inappropriate language from the room description." });
 
             var room = new Room { Name = name, Description = description, CreatedAt = DateTime.UtcNow };
             db.Rooms.Add(room);
@@ -68,6 +72,8 @@ public static partial class RoomEndpoints
             string name = (req.Name ?? "").Trim().ToLowerInvariant();
             if (!RoomNamePattern().IsMatch(name))
                 return Results.BadRequest(new { error = "Voice channel names must be 2-32 lowercase letters, numbers or dashes." });
+            if (ContentModerationService.IsInappropriate(name))
+                return Results.BadRequest(new { error = "Choose a different voice channel name. That name is not allowed." });
             if (await db.VoiceChannels.CountAsync(v => v.RoomId == room.Id) >= MaxChannels)
                 return Results.Conflict(new { error = $"A room can have at most {MaxChannels} voice channels." });
             if (await db.VoiceChannels.AnyAsync(v => v.RoomId == room.Id && v.Name == name))

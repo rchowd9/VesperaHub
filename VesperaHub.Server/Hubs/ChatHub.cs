@@ -267,6 +267,8 @@ public class ChatHub(
         string text = (request.Content ?? "").Trim();
         if (text.Length > MaxMessageLength)
             throw new HubException($"Message is too long (max {MaxMessageLength} characters).");
+        if (ContentModerationService.IsInappropriate(text))
+            throw new HubException("Remove inappropriate language from your message.");
 
         if (request.AttachmentId is Guid attachmentId &&
             !await db.Attachments.AnyAsync(a => a.Id == attachmentId && a.UploaderId == me))
@@ -310,6 +312,8 @@ public class ChatHub(
             throw new HubException("Message can't be empty. Delete it instead.");
         if (text.Length > MaxMessageLength)
             throw new HubException($"Message is too long (max {MaxMessageLength} characters).");
+        if (ContentModerationService.IsInappropriate(text))
+            throw new HubException("Remove inappropriate language from your message.");
 
         message.EncryptedContent = crypto.Encrypt(text);
         message.EditedAt = DateTime.UtcNow;

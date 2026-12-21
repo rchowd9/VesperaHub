@@ -40,6 +40,8 @@ public static partial class AuthEndpoints
             string email = NormalizeEmail(req.Email);
             if (!UsernamePattern().IsMatch(username))
                 return Results.BadRequest(new { error = "Username must be 3–20 letters, numbers or underscores." });
+            if (ContentModerationService.IsInappropriate(username))
+                return Results.BadRequest(new { error = "Choose a different username. That name is not allowed." });
             if (string.IsNullOrEmpty(req.Password) || req.Password.Length < MinPasswordLength)
                 return Results.BadRequest(new { error = $"Password must be at least {MinPasswordLength} characters." });
             if (!IsValidEmail(email))
@@ -330,6 +332,8 @@ public static partial class AuthEndpoints
     {
         string localPart = email[..email.IndexOf('@')];
         string root = Regex.Replace(localPart, "[^A-Za-z0-9_]", "");
+        if (ContentModerationService.IsInappropriate(root))
+            root = "googleuser";
         if (root.Length < 3)
             root = "googleuser";
         root = root[..Math.Min(root.Length, 20)];
