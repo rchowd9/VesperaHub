@@ -82,8 +82,8 @@ public sealed class PresenceTracker
             if (connections.Count == 0)
             {
                 _lastSeen.TryGetValue(user, out var seen);
-                _timeZones.TryGetValue(user, out var timeZone);
-                return new PresenceSnapshot(user, Offline, seen == default ? null : seen, timeZone);
+                _timeZones.TryGetValue(user, out var savedTimeZone);
+                return new PresenceSnapshot(user, Offline, seen == default ? null : seen, savedTimeZone);
             }
 
             string status = connections.First().Status;
@@ -116,8 +116,8 @@ public sealed class PresenceTracker
         if (connections.Count == 0)
         {
             _lastSeen.TryGetValue(user, out var seen);
-            _timeZones.TryGetValue(user, out var timeZone);
-            return new PresenceSnapshot(user, Offline, seen == default ? null : seen, timeZone);
+            _timeZones.TryGetValue(user, out var savedTimeZone);
+            return new PresenceSnapshot(user, Offline, seen == default ? null : seen, savedTimeZone);
         }
 
         string status = connections.First().Status;
