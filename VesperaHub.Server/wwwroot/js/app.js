@@ -22,7 +22,7 @@ const state = {
   rooms: [],                // [{ name, description, online }]
   dms: new Set(),
   online: new Set(),        // lower-cased usernames
-  presences: new Map(),     // lower-cased username -> { user, status, lastSeen }
+  presences: new Map(),     // lower-cased username -> { user, status, lastSeen, timeZone }
   members: [],              // members of the current conversation
   unread: new Map(),        // key -> count
   mentions: new Set(),      // keys with an unread @mention
@@ -374,6 +374,7 @@ async function startChat() {
       user: presence.user,
       status: presence.status,
       lastSeen: presence.lastSeen,
+      timeZone: presence.timeZone,
     });
     renderDms();
     if (state.current) {
@@ -404,6 +405,7 @@ async function startChat() {
   conn.onreconnecting(() => setStatus("Reconnecting…", "warn"));
   conn.onreconnected(async () => {
     setStatus("Connected", "ok");
+    await shareTimezone(conn);
     if (state.current) await openConversation(state.current, { keepScroll: true });
   });
   conn.onclose(() => { if (state.connection === conn) setStatus("Disconnected", "err"); });
@@ -417,6 +419,7 @@ async function startChat() {
     return;
   }
   setStatus("Connected", "ok");
+  await shareTimezone(conn);
 
   try {
     state.rooms = await api("/api/rooms");
@@ -1617,6 +1620,7 @@ async function refreshPresences() {
         user: presence.user,
         status: presence.status,
         lastSeen: presence.lastSeen,
+        timeZone: presence.timeZone,
       });
     }
     renderDms();
@@ -1641,7 +1645,32 @@ function presenceText(name) {
     const elapsedDays = Math.floor(elapsedHours / 24);
     return elapsedDays === 1 ? "Last seen yesterday" : `Last seen ${elapsedDays}d ago`;
   }
-  return presence.status === "Available" ? "Online now" : `${presence.status}`;
+  const status = presence.status === "Available" ? "Online now" : `${presence.status}`;
+  const localTime = timezoneLocalTime(presence.timeZone);
+  return localTime ? `${status} · ${localTime}` : status;
+}
+
+function timezoneLocalTime(timeZone) {
+  if (!timeZone) return "";
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      timeZone,
+      hour: "numeric",
+      minute: "2-digit",
+      timeZoneName: "short",
+    }).format(new Date());
+  } catch {
+    return timeZone.replaceAll("_", " ");
+  }
+}
+
+async function shareTimezone(conn) {
+  try {
+    const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (timeZone) await conn.invoke("SetTimeZone", timeZone);
+  } catch (err) {
+    console.warn("Could not share timezone", err);
+  }
 }
 
 function renderDms() {
@@ -1676,10 +1705,13 @@ function setMembers(users) {
   }
   $("member-list").replaceChildren(...visibleUsers.map((user) => {
     const me = isMe(user);
+    const presence = state.presences.get(lc(user));
+    const localTime = timezoneLocalTime(presence?.timeZone);
     const item = navItem({
       label: me ? `${user} (you)` : user,
       avatarFor: user,
-      title: me ? "" : presenceText(user),
+      title: me ? (localTime ? `Your time · ${localTime}` : "") : presenceText(user),
+      meta: localTime,
       onClick: me ? null : () => openConversation(dmKey(user)),
     });
     if (me) item.firstChild.classList.add("member-static");
@@ -1717,7 +1749,7 @@ function refreshAvatarNodes(usernames) {
   });
 }
 
-function navItem({ label, title = "", active = false, unread = 0, mention = false, dot = null, avatarFor = null, count = null, onClick }) {
+function navItem({ label, title = "", active = false, unread = 0, mention = false, dot = null, avatarFor = null, count = null, meta = "", onClick }) {
   const btn = el("button", { type: "button", title });
   if (active) btn.classList.add("active");
   if (unread > 0) btn.classList.add("unread");
@@ -1727,7 +1759,10 @@ function navItem({ label, title = "", active = false, unread = 0, mention = fals
     setAvatar(a, avatarFor);
     btn.append(a);
   }
-  btn.append(el("span", { className: "label" }, label));
+  const labelWrap = el("span", { className: "label-wrap" });
+  labelWrap.append(el("span", { className: "label" }, label));
+  if (meta) labelWrap.append(el("span", { className: "member-meta" }, meta));
+  btn.append(labelWrap);
   if (mention) btn.append(el("span", { className: "badge mention", title: "You were mentioned" }, "@"));
   else if (unread > 0) btn.append(el("span", { className: "badge" }, unread > 99 ? "99+" : String(unread)));
   else if (count) btn.append(el("span", { className: "count", title: `${count} viewing` }, `● ${count}`));
