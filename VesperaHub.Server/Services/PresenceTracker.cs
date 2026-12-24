@@ -9,6 +9,7 @@ public sealed class PresenceTracker
     private readonly Lock _lock = new();
     private readonly Dictionary<string, (string User, string? Room, string Status, string? TimeZone)> _connections = new();
     private readonly Dictionary<string, DateTime> _lastSeen = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _timeZones = new(StringComparer.OrdinalIgnoreCase);
 
     public const string Available = "Available";
     public const string Away = "Away";
@@ -65,6 +66,8 @@ public sealed class PresenceTracker
             if (!_connections.TryGetValue(connectionId, out var entry))
                 return false;
             _connections[connectionId] = (entry.User, entry.Room, entry.Status, timeZone);
+            if (!string.IsNullOrWhiteSpace(timeZone))
+                _timeZones[entry.User] = timeZone;
             return true;
         }
     }
@@ -79,7 +82,8 @@ public sealed class PresenceTracker
             if (connections.Count == 0)
             {
                 _lastSeen.TryGetValue(user, out var seen);
-                return new PresenceSnapshot(user, Offline, seen == default ? null : seen, null);
+                _timeZones.TryGetValue(user, out var timeZone);
+                return new PresenceSnapshot(user, Offline, seen == default ? null : seen, timeZone);
             }
 
             string status = connections.First().Status;
@@ -112,7 +116,8 @@ public sealed class PresenceTracker
         if (connections.Count == 0)
         {
             _lastSeen.TryGetValue(user, out var seen);
-            return new PresenceSnapshot(user, Offline, seen == default ? null : seen, null);
+            _timeZones.TryGetValue(user, out var timeZone);
+            return new PresenceSnapshot(user, Offline, seen == default ? null : seen, timeZone);
         }
 
         string status = connections.First().Status;
