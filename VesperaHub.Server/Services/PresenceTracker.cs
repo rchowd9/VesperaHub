@@ -7,7 +7,7 @@ namespace VesperaHub.Server.Services;
 public sealed class PresenceTracker
 {
     private readonly Lock _lock = new();
-    private readonly Dictionary<string, (string User, string? Room, string Status)> _connections = new();
+    private readonly Dictionary<string, (string User, string? Room, string Status, string? TimeZone)> _connections = new();
     private readonly Dictionary<string, DateTime> _lastSeen = new(StringComparer.OrdinalIgnoreCase);
 
     public const string Available = "Available";
@@ -19,7 +19,7 @@ public sealed class PresenceTracker
 
     public void Connect(string connectionId, string user)
     {
-        lock (_lock) _connections[connectionId] = (user, null, Available);
+        lock (_lock) _connections[connectionId] = (user, null, Available, null);
     }
 
     /// <summary>Removes the connection and returns the room it was viewing, if any.</summary>
@@ -42,7 +42,7 @@ public sealed class PresenceTracker
         lock (_lock)
         {
             string? previous = _connections.TryGetValue(connectionId, out var entry) ? entry.Room : null;
-            _connections[connectionId] = (user, room, entry.Status);
+            _connections[connectionId] = (user, room, entry.Status, entry.TimeZone);
             return previous;
         }
     }
@@ -53,7 +53,18 @@ public sealed class PresenceTracker
         {
             if (!_connections.TryGetValue(connectionId, out var entry))
                 return false;
-            _connections[connectionId] = (entry.User, entry.Room, status);
+            _connections[connectionId] = (entry.User, entry.Room, status, entry.TimeZone);
+            return true;
+        }
+    }
+
+    public bool SetTimeZone(string connectionId, string? timeZone)
+    {
+        lock (_lock)
+        {
+            if (!_connections.TryGetValue(connectionId, out var entry))
+                return false;
+            _connections[connectionId] = (entry.User, entry.Room, entry.Status, timeZone);
             return true;
         }
     }
@@ -68,7 +79,7 @@ public sealed class PresenceTracker
             if (connections.Count == 0)
             {
                 _lastSeen.TryGetValue(user, out var seen);
-                return new PresenceSnapshot(user, Offline, seen == default ? null : seen);
+                return new PresenceSnapshot(user, Offline, seen == default ? null : seen, null);
             }
 
             string status = connections.First().Status;
@@ -76,7 +87,10 @@ public sealed class PresenceTracker
                 status = Away;
             else if (connections.Any(c => c.Status.Equals(Busy, StringComparison.OrdinalIgnoreCase)))
                 status = Busy;
-            return new PresenceSnapshot(user, status, null);
+            string? timeZone = connections
+                .Select(c => c.TimeZone)
+                .FirstOrDefault(t => !string.IsNullOrWhiteSpace(t));
+            return new PresenceSnapshot(user, status, null, timeZone);
         }
     }
 
@@ -98,7 +112,7 @@ public sealed class PresenceTracker
         if (connections.Count == 0)
         {
             _lastSeen.TryGetValue(user, out var seen);
-            return new PresenceSnapshot(user, Offline, seen == default ? null : seen);
+            return new PresenceSnapshot(user, Offline, seen == default ? null : seen, null);
         }
 
         string status = connections.First().Status;
@@ -106,7 +120,10 @@ public sealed class PresenceTracker
             status = Away;
         else if (connections.Any(c => c.Status.Equals(Busy, StringComparison.OrdinalIgnoreCase)))
             status = Busy;
-        return new PresenceSnapshot(user, status, null);
+        string? timeZone = connections
+            .Select(c => c.TimeZone)
+            .FirstOrDefault(t => !string.IsNullOrWhiteSpace(t));
+        return new PresenceSnapshot(user, status, null, timeZone);
     }
 
     public IReadOnlyList<string> AllConnections()
@@ -150,4 +167,4 @@ public sealed class PresenceTracker
     public int CountInRoom(string room) => UsersInRoom(room).Count;
 }
 
-public sealed record PresenceSnapshot(string User, string Status, DateTime? LastSeen);
+public sealed record PresenceSnapshot(string User, string Status, DateTime? LastSeen, string? TimeZone);

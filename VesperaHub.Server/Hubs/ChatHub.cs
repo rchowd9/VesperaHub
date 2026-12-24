@@ -83,6 +83,15 @@ public class ChatHub(
             await Clients.All.SendAsync("PresenceStatusChanged", ToPresence(presence.Snapshot(Username)));
     }
 
+    public async Task SetTimeZone(string? timeZone)
+    {
+        string? normalized = string.IsNullOrWhiteSpace(timeZone) ? null : timeZone.Trim();
+        if (normalized?.Length > 100)
+            throw new HubException("Timezone name is too long.");
+        if (presence.SetTimeZone(Context.ConnectionId, normalized))
+            await Clients.All.SendAsync("PresenceStatusChanged", ToPresence(presence.Snapshot(Username)));
+    }
+
     /// <summary>Returns online status and last-seen metadata for the requested users.</summary>
     public IReadOnlyList<PresenceSnapshotDto> GetPresences(IReadOnlyCollection<string> users)
     {
@@ -648,7 +657,8 @@ public class ChatHub(
     private static PresenceSnapshotDto ToPresence(PresenceSnapshot snapshot) =>
         new(snapshot.User, snapshot.Status, snapshot.LastSeen is { } seen
             ? DateTime.SpecifyKind(seen, DateTimeKind.Utc)
-            : null);
+            : null,
+            snapshot.TimeZone);
 
     private void EnsureNotFlooding()
     {
