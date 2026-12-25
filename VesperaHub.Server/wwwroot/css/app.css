@@ -839,5 +839,6 @@ body {
   .composer-context { margin: 0 10px; }
   .composer-shell { min-height: 48px; }
   .composer textarea { min-height: 46px; padding: 12px 6px 10px; }
-  .composer-hint { display: none; }
+  .composer-hint { display: flex; justify-content: flex-end; margin-top: 3px; margin-bottom: 5px; }
+  .composer-hint > :not(.message-limit) { display: none; }
 }
