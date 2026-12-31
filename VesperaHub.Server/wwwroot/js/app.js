@@ -13,6 +13,7 @@ const MAX_CHANNELS = 100;
 const state = {
   token: null,
   username: null,
+  dateOfBirth: null,
   profile: null,
   avatarUrls: new Map(),
   avatarRequests: new Set(),
@@ -128,10 +129,11 @@ $("presence-status").addEventListener("change", async (event) => {
 /* ============================================================
    Session
    ============================================================ */
-function saveSession({ token, username, expiresAt }) {
+function saveSession({ token, username, expiresAt, dateOfBirth }) {
   state.token = token;
   state.username = username;
-  store.set("sessionStorage", "vespera.session", JSON.stringify({ token, username, expiresAt }));
+  state.dateOfBirth = dateOfBirth || null;
+  store.set("sessionStorage", "vespera.session", JSON.stringify({ token, username, expiresAt, dateOfBirth }));
 }
 
 function loadSession() {
@@ -140,6 +142,7 @@ function loadSession() {
     if (s && new Date(s.expiresAt) > new Date()) {
       state.token = s.token;
       state.username = s.username;
+      state.dateOfBirth = s.dateOfBirth || null;
       return true;
     }
   } catch { /* ignore */ }
@@ -223,6 +226,7 @@ $("auth-form").addEventListener("submit", async (e) => {
   const mode = e.submitter?.dataset.mode ?? "login";
   const username = $("auth-username").value.trim();
   const email = $("auth-email").value.trim();
+  const dateOfBirth = $("auth-birth-date").value;
   const password = $("auth-password").value;
   const error = $("auth-error");
   const status = $("auth-status");
@@ -240,12 +244,17 @@ $("auth-form").addEventListener("submit", async (e) => {
     error.hidden = false;
     return;
   }
+  if (mode === "register" && !isAtLeastAge(dateOfBirth, 13)) {
+    error.textContent = "You must be at least 13 years old to use Vespera Hub.";
+    error.hidden = false;
+    return;
+  }
 
   const buttons = $("auth-form").querySelectorAll("button");
   buttons.forEach((b) => (b.disabled = true));
   try {
     if (mode === "register") {
-      const result = await api("/api/auth/register", { method: "POST", json: { username, password, email } });
+      const result = await api("/api/auth/register", { method: "POST", json: { username, password, email, dateOfBirth } });
       status.textContent = result.message;
       status.hidden = false;
       $("resend-verification-btn").hidden = false;
