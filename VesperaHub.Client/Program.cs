@@ -210,10 +210,29 @@ class Program
             Console.Write("Password: ");
             string password = ReadPassword();
 
+            object request;
+            if (mode == "register")
+            {
+                Console.Write("Email: ");
+                string email = Console.ReadLine()?.Trim() ?? "";
+                Console.Write("Date of birth (YYYY-MM-DD): ");
+                string? dateText = Console.ReadLine()?.Trim();
+                if (!DateOnly.TryParseExact(dateText, "yyyy-MM-dd", out DateOnly dateOfBirth))
+                {
+                    PrintError("Enter your date of birth in YYYY-MM-DD format.");
+                    continue;
+                }
+                request = new { Username = username, Password = password, Email = email, DateOfBirth = dateOfBirth };
+            }
+            else
+            {
+                request = new { Username = username, Password = password };
+            }
+
             HttpResponseMessage response;
             try
             {
-                response = await http.PostAsJsonAsync($"/api/auth/{mode}", new { Username = username, Password = password });
+                response = await http.PostAsJsonAsync($"/api/auth/{mode}", request);
             }
             catch (HttpRequestException ex)
             {
@@ -334,7 +353,7 @@ class Program
 
     record AuthResponse(string Token, string Username, DateTime ExpiresAt);
     record ErrorResponse(string? Error);
-    record RoomDto(string Name, string Description, int Online);
+    record RoomDto(string Name, string Description, int Online, bool IsNsfw);
     record AttachmentDto(Guid Id, string Url, string FileName, string ContentType, long Size, bool IsImage);
     record ReplyPreviewDto(long Id, string Sender, string Snippet);
     record ReactionDto(string Emoji, List<string> Users);

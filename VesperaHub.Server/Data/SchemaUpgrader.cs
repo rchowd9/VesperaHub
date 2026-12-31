@@ -54,6 +54,19 @@ public static class SchemaUpgrader
         db.Database.ExecuteSqlRaw("""CREATE UNIQUE INDEX IF NOT EXISTS "IX_Users_NormalizedEmail" ON "Users" ("NormalizedEmail")""");
         db.Database.ExecuteSqlRaw("""CREATE UNIQUE INDEX IF NOT EXISTS "IX_Users_GoogleSubject" ON "Users" ("GoogleSubject")""");
 
+        var roomColumns = db.Database
+            .SqlQueryRaw<string>("""SELECT "name" AS "Value" FROM pragma_table_info('Rooms')""")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (!roomColumns.Contains("IsNsfw"))
+        {
+            db.Database.ExecuteSqlRaw("""ALTER TABLE "Rooms" ADD COLUMN "IsNsfw" INTEGER NOT NULL DEFAULT 0""");
+            logger.LogInformation("Database upgrade: added Rooms.IsNsfw.");
+        }
+        db.Database.ExecuteSqlRaw("""
+            INSERT OR IGNORE INTO "Rooms" ("Id", "Name", "Description", "IsNsfw", "CreatedAt")
+            VALUES (4, 'nsfw', 'Adults-only mature content (18+)', 1, '2026-01-01 00:00:00');
+            """);
+
         db.Database.ExecuteSqlRaw("""
             CREATE TABLE IF NOT EXISTS "Attachments" (
                 "Id" TEXT NOT NULL CONSTRAINT "PK_Attachments" PRIMARY KEY,
