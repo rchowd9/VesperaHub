@@ -33,6 +33,7 @@ public static class SchemaUpgrader
             ("GoogleSubject", """ALTER TABLE "Users" ADD COLUMN "GoogleSubject" TEXT NULL"""),
             ("GooglePictureUrl", """ALTER TABLE "Users" ADD COLUMN "GooglePictureUrl" TEXT NULL"""),
             ("ProfilePictureId", """ALTER TABLE "Users" ADD COLUMN "ProfilePictureId" TEXT NULL"""),
+            ("DateOfBirth", """ALTER TABLE "Users" ADD COLUMN "DateOfBirth" TEXT NULL"""),
         };
 
         foreach (var (name, sql) in newUserColumns)
@@ -41,6 +42,14 @@ public static class SchemaUpgrader
             db.Database.ExecuteSqlRaw(sql);
             logger.LogInformation("Database upgrade: added Users.{Column}.", name);
         }
+
+        // Existing accounts predate the age requirement. Mark the migration date as adult
+        // only to avoid locking established accounts out; new registrations must provide a DOB.
+        db.Database.ExecuteSqlRaw("""
+            UPDATE "Users"
+            SET "DateOfBirth" = '2000-01-01 00:00:00'
+            WHERE "DateOfBirth" IS NULL;
+            """);
 
         db.Database.ExecuteSqlRaw("""CREATE UNIQUE INDEX IF NOT EXISTS "IX_Users_NormalizedEmail" ON "Users" ("NormalizedEmail")""");
         db.Database.ExecuteSqlRaw("""CREATE UNIQUE INDEX IF NOT EXISTS "IX_Users_GoogleSubject" ON "Users" ("GoogleSubject")""");

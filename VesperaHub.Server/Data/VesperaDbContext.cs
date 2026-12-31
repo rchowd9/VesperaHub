@@ -36,7 +36,8 @@ public class VesperaDbContext(DbContextOptions<VesperaDbContext> options) : DbCo
             e.HasData(
                 new Room { Id = 1, Name = "general", Description = "Talk about anything", CreatedAt = seeded },
                 new Room { Id = 2, Name = "dev", Description = "Code, builds and bugs", CreatedAt = seeded },
-                new Room { Id = 3, Name = "random", Description = "Off-topic and fun", CreatedAt = seeded });
+                new Room { Id = 3, Name = "random", Description = "Off-topic and fun", CreatedAt = seeded },
+                new Room { Id = 4, Name = "nsfw", Description = "Adults-only mature content (18+)", IsNsfw = true, CreatedAt = seeded });
         });
 
         model.Entity<VoiceChannel>(e =>

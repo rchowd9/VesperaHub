@@ -16,6 +16,7 @@ public class User
     public string? GoogleSubject { get; set; }
     public string? GooglePictureUrl { get; set; }
     public Guid? ProfilePictureId { get; set; }
+    public DateTime? DateOfBirth { get; set; }
     public DateTime CreatedAt { get; set; }
 }
 
@@ -24,6 +25,7 @@ public class Room
     public int Id { get; set; }
     public string Name { get; set; } = "";
     public string Description { get; set; } = "";
+    public bool IsNsfw { get; set; }
     public DateTime CreatedAt { get; set; }
 }
 

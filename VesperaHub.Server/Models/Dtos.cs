@@ -1,7 +1,7 @@
 namespace VesperaHub.Server.Models;
 
 public record AuthRequest(string Username, string Password);
-public record RegisterRequest(string Username, string Password, string Email);
+public record RegisterRequest(string Username, string Password, string Email, DateOnly DateOfBirth);
 public record AuthResponse(string Token, string Username, DateTime ExpiresAt);
 public record EmailRequest(string Email);
 public record ResetPasswordRequest(string Token, string Password);
@@ -10,7 +10,7 @@ public record ProfileDto(string Username, string? Email, bool EmailVerified, str
 public record AvatarRequest(Guid AttachmentId);
 public record PublicProfileDto(string Username, string? AvatarUrl);
 
-public record RoomDto(string Name, string Description, int Online);
+public record RoomDto(string Name, string Description, int Online, bool IsNsfw);
 public record CreateRoomRequest(string Name, string? Description);
 public record VoiceChannelDto(int Id, int RoomId, string Name);
 public record CreateVoiceChannelRequest(string RoomName, string Name);
