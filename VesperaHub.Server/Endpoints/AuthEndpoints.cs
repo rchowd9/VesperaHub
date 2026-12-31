@@ -38,6 +38,9 @@ public static partial class AuthEndpoints
         {
             string username = req.Username?.Trim() ?? "";
             string email = NormalizeEmail(req.Email);
+            DateOnly dob = req.DateOfBirth;
+            if (!IsValidMinimumAge(dob, 13))
+                return Results.BadRequest(new { error = "You must be at least 13 years old to use Vespera Hub." });
             if (!UsernamePattern().IsMatch(username))
                 return Results.BadRequest(new { error = "Username must be 3–20 letters, numbers or underscores." });
             if (ContentModerationService.IsInappropriate(username))
@@ -66,6 +69,7 @@ public static partial class AuthEndpoints
                 Email = email,
                 NormalizedEmail = normalizedEmail,
                 EmailVerified = false,
+                DateOfBirth = dob.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
                 CreatedAt = DateTime.UtcNow,
             };
             db.Users.Add(user);
@@ -97,6 +101,10 @@ public static partial class AuthEndpoints
             if (!user.EmailVerified)
                 return Results.Json(
                     new { error = "Verify your email address before signing in." },
+                    statusCode: StatusCodes.Status403Forbidden);
+            if (!IsAdultMinimum(user.DateOfBirth, 13))
+                return Results.Json(
+                    new { error = "You must be at least 13 years old to use Vespera Hub." },
                     statusCode: StatusCodes.Status403Forbidden);
 
             return Results.Ok(tokens.CreateToken(user));
@@ -217,13 +225,20 @@ public static partial class AuthEndpoints
             return Results.Content("<h1>Email verified</h1><p>Your account is ready. You can close this page and sign in to Vespera Hub.</p>", "text/html");
         });
 
-        group.MapGet("/google", (HttpContext context, IConfiguration configuration) =>
+        group.MapGet("/google", (HttpContext context, IConfiguration configuration, string? birthDate) =>
         {
             if (!GoogleIsEnabled(configuration))
                 return Results.Problem("Google sign-in is not configured.", statusCode: StatusCodes.Status503ServiceUnavailable);
 
+            if (!DateOnly.TryParse(birthDate, out DateOnly dob) || !IsValidMinimumAge(dob, 13))
+                return Results.Redirect("/#google-error=age-required");
+
             return Results.Challenge(
-                new AuthenticationProperties { RedirectUri = "/api/auth/google/callback" },
+                new AuthenticationProperties
+                {
+                    RedirectUri = "/api/auth/google/callback",
+                    Items = { ["birthDate"] = dob.ToString("yyyy-MM-dd") },
+                },
                 [GoogleDefaults.AuthenticationScheme]);
         });
 
@@ -248,6 +263,13 @@ public static partial class AuthEndpoints
 
             email = NormalizeEmail(email);
             string normalizedEmail = email.ToUpperInvariant();
+
+            string? birthDate = external.Properties?.Items.TryGetValue("birthDate", out string? storedBirthDate) == true
+                ? storedBirthDate
+                : null;
+            if (!DateOnly.TryParse(birthDate, out DateOnly dob) || !IsValidMinimumAge(dob, 13))
+                return Results.Redirect("/#google-error=age-required");
+
             var user = await db.Users.FirstOrDefaultAsync(u => u.GoogleSubject == subject);
             user ??= await db.Users.FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail);
 
@@ -263,6 +285,7 @@ public static partial class AuthEndpoints
                     NormalizedEmail = normalizedEmail,
                     EmailVerified = true,
                     GoogleSubject = subject,
+                    DateOfBirth = dob.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
                     CreatedAt = DateTime.UtcNow,
                 };
                 db.Users.Add(user);
@@ -280,6 +303,7 @@ public static partial class AuthEndpoints
                 }
                 user.EmailVerified = true;
                 user.GoogleSubject = subject;
+                user.DateOfBirth = dob.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
             }
 
             string? picture = claims.FindFirstValue("picture");
