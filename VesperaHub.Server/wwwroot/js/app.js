@@ -221,6 +221,15 @@ function hubError(err) {
 /* ============================================================
    Auth view
    ============================================================ */
+function isAtLeastAge(dateText, minimumAge) {
+  if (!dateText) return false;
+  const dob = new Date(`${dateText}T00:00:00Z`);
+  if (Number.isNaN(dob.getTime())) return false;
+  const today = new Date();
+  const cutoff = new Date(Date.UTC(today.getUTCFullYear() - minimumAge, today.getUTCMonth(), today.getUTCDate()));
+  return dob <= cutoff;
+}
+
 $("auth-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const mode = e.submitter?.dataset.mode ?? "login";
@@ -318,7 +327,15 @@ $("forgot-password-btn").addEventListener("click", async () => {
   }
 });
 
-$("google-btn").addEventListener("click", () => { window.location.href = "/api/auth/google"; });
+$("google-btn").addEventListener("click", () => {
+  const dateOfBirth = $("auth-birth-date").value;
+  if (!isAtLeastAge(dateOfBirth, 13)) {
+    $("auth-error").textContent = "Enter your date of birth. You must be at least 13 years old.";
+    $("auth-error").hidden = false;
+    return;
+  }
+  window.location.href = `/api/auth/google?birthDate=${encodeURIComponent(dateOfBirth)}`;
+});
 
 $("logout-btn").addEventListener("click", () => logout());
 
