@@ -66,6 +66,11 @@ public static class SchemaUpgrader
             INSERT OR IGNORE INTO "Rooms" ("Id", "Name", "Description", "IsNsfw", "CreatedAt")
             VALUES (4, 'nsfw', 'Adults-only mature content (18+)', 1, '2026-01-01 00:00:00');
             """);
+        db.Database.ExecuteSqlRaw("""
+            UPDATE "Rooms"
+            SET "IsNsfw" = 1, "Description" = 'Adults-only mature content (18+)'
+            WHERE LOWER("Name") = 'nsfw';
+            """);
 
         db.Database.ExecuteSqlRaw("""
             CREATE TABLE IF NOT EXISTS "Attachments" (

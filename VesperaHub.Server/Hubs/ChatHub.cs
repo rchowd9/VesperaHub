@@ -49,7 +49,9 @@ public class ChatHub(
     public override async Task OnConnectedAsync()
     {
         presence.Connect(Context.ConnectionId, Username);
-        foreach (string room in await db.Rooms.Select(r => r.Name).ToListAsync())
+        bool adult = await IsAdult();
+        var roomQuery = db.Rooms.AsNoTracking();
+        foreach (string room in await roomQuery.Where(r => adult || !r.IsNsfw).Select(r => r.Name).ToListAsync())
             await Groups.AddToGroupAsync(Context.ConnectionId, RoomGroup(room));
 
         await Clients.All.SendAsync("OnlineUsersChanged", presence.OnlineUsers());
@@ -154,6 +156,8 @@ public class ChatHub(
     {
         var room = await db.Rooms.AsNoTracking().FirstOrDefaultAsync(r => r.Name == roomName)
             ?? throw new HubException($"Room '{roomName}' does not exist.");
+        if (room.IsNsfw && !await IsAdult())
+            throw new HubException("The #nsfw room is restricted to users 18 or older.");
 
         string? previous = presence.SetRoom(Context.ConnectionId, Username, room.Name);
         if (previous is not null && previous != room.Name)
@@ -463,6 +467,18 @@ public class ChatHub(
 
     private sealed record Conversation(Room? Room, User? Other, VoiceChannel? VoiceChannel);
 
+    private async Task<bool> IsAdult()
+    {
+        DateTime? dob = await db.Users.AsNoTracking()
+            .Where(u => u.Id == UserId)
+            .Select(u => u.DateOfBirth)
+            .FirstOrDefaultAsync();
+        if (dob is not DateTime birthDate) return false;
+        DateOnly birthday = DateOnly.FromDateTime(birthDate);
+        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
+        return birthday <= today.AddYears(-18);
+    }
+
     private async Task<Conversation> ResolveConversation(string key)
     {
         key ??= "";
@@ -475,6 +491,8 @@ public class ChatHub(
                 .Include(v => v.Room)
                 .FirstOrDefaultAsync(v => v.Room.Name == parts[1] && v.Name == parts[2])
                 ?? throw new HubException("Voice channel does not exist.");
+            if (voice.Room.IsNsfw && !await IsAdult())
+                throw new HubException("This NSFW voice channel is restricted to users 18 or older.");
             return new Conversation(null, null, voice);
         }
 
@@ -483,6 +501,8 @@ public class ChatHub(
             string name = key[5..];
             var room = await db.Rooms.AsNoTracking().FirstOrDefaultAsync(r => r.Name == name)
                 ?? throw new HubException($"Room '{name}' does not exist.");
+            if (room.IsNsfw && !await IsAdult())
+                throw new HubException("The #nsfw room is restricted to users 18 or older.");
             return new Conversation(room, null, null);
         }
 

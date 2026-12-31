@@ -19,9 +19,27 @@ public static partial class RoomEndpoints
     {
         var group = app.MapGroup("/api/rooms").RequireAuthorization();
 
-        group.MapGet("/", async (VesperaDbContext db, PresenceTracker presence) =>
+        group.MapGet("/", async (HttpContext context, VesperaDbContext db, PresenceTracker presence) =>
         {
-            var rooms = await db.Rooms.AsNoTracking().OrderBy(r => r.Id).ToListAsync();
+            bool adult = false;
+            string? userId = context.User.FindFirst("sub")?.Value;
+            if (int.TryParse(userId, out int id))
+            {
+                DateTime? dob = await db.Users.AsNoTracking()
+                    .Where(u => u.Id == id)
+                    .Select(u => u.DateOfBirth)
+                    .FirstOrDefaultAsync();
+                if (dob is DateTime birthDate)
+                {
+                    DateOnly birthday = DateOnly.FromDateTime(birthDate);
+                    adult = birthday <= DateOnly.FromDateTime(DateTime.UtcNow).AddYears(-18);
+                }
+            }
+
+            var rooms = await db.Rooms.AsNoTracking()
+                .Where(r => adult || !r.IsNsfw)
+                .OrderBy(r => r.Id)
+                .ToListAsync();
             return rooms.Select(r => new RoomDto(r.Name, r.Description, presence.CountInRoom(r.Name), r.IsNsfw));
         });
 
