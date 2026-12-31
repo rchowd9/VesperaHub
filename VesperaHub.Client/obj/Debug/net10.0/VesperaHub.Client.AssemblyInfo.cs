@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("VesperaHub.Client")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+12cd281476a9957d2044593ebc711979603be43d")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+00edc3b7d9038528ad3b4e5fb566394a3a89d940")]
 [assembly: System.Reflection.AssemblyProductAttribute("VesperaHub.Client")]
 [assembly: System.Reflection.AssemblyTitleAttribute("VesperaHub.Client")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
