@@ -34,6 +34,9 @@ public sealed class TokenService(IOptions<JwtOptions> options)
             SigningCredentials = new SigningCredentials(CreateSigningKey(_jwt.Key), SecurityAlgorithms.HmacSha256),
         };
 
-        return new AuthResponse(_handler.CreateToken(descriptor), user.Username, expires);
+        DateOnly? dateOfBirth = user.DateOfBirth is DateTime dob
+            ? DateOnly.FromDateTime(dob)
+            : null;
+        return new AuthResponse(_handler.CreateToken(descriptor), user.Username, expires, dateOfBirth);
     }
 }

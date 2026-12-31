@@ -23,6 +23,9 @@
       <label for="auth-email">Email address</label>
       <input id="auth-email" type="email" autocomplete="email" maxlength="254" placeholder="you@example.com">
 
+      <label for="auth-birth-date">Date of birth</label>
+      <input id="auth-birth-date" type="date" autocomplete="bday" aria-describedby="age-hint">
+
       <label for="auth-password">Password</label>
       <input id="auth-password" type="password" autocomplete="current-password" required>
 
@@ -37,7 +40,7 @@
       <button type="button" id="forgot-password-btn" class="link resend-verification">Forgot password?</button>
       <div id="google-divider" class="auth-divider" hidden><span>or</span></div>
       <button type="button" id="google-btn" class="google-btn" hidden><span aria-hidden="true">G</span> Continue with Google</button>
-      <p class="hint">New here? Choose a username, enter your email and a password of 8+ characters, then create an account. Verify your email before signing in.</p>
+      <p id="age-hint" class="hint">You must be at least 13 years old to use Vespera Hub. The #nsfw room is restricted to adults 18+.</p>
     </form>
   </section>
 

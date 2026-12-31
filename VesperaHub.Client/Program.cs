@@ -351,7 +351,7 @@ class Program
         }
     }
 
-    record AuthResponse(string Token, string Username, DateTime ExpiresAt);
+    record AuthResponse(string Token, string Username, DateTime ExpiresAt, DateOnly? DateOfBirth);
     record ErrorResponse(string? Error);
     record RoomDto(string Name, string Description, int Online, bool IsNsfw);
     record AttachmentDto(Guid Id, string Url, string FileName, string ContentType, long Size, bool IsImage);

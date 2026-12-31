@@ -2,7 +2,7 @@ namespace VesperaHub.Server.Models;
 
 public record AuthRequest(string Username, string Password);
 public record RegisterRequest(string Username, string Password, string Email, DateOnly DateOfBirth);
-public record AuthResponse(string Token, string Username, DateTime ExpiresAt);
+public record AuthResponse(string Token, string Username, DateTime ExpiresAt, DateOnly? DateOfBirth);
 public record EmailRequest(string Email);
 public record ResetPasswordRequest(string Token, string Password);
 public record GoogleExchangeRequest(string Code);
