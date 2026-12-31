@@ -22,7 +22,7 @@ public static partial class RoomEndpoints
         group.MapGet("/", async (VesperaDbContext db, PresenceTracker presence) =>
         {
             var rooms = await db.Rooms.AsNoTracking().OrderBy(r => r.Id).ToListAsync();
-            return rooms.Select(r => new RoomDto(r.Name, r.Description, presence.CountInRoom(r.Name)));
+            return rooms.Select(r => new RoomDto(r.Name, r.Description, presence.CountInRoom(r.Name), r.IsNsfw));
         });
 
         group.MapPost("/", async (CreateRoomRequest req, VesperaDbContext db, IHubContext<ChatHub> hub, PresenceTracker presence) =>
@@ -50,7 +50,7 @@ public static partial class RoomEndpoints
             foreach (string connectionId in presence.AllConnections())
                 await hub.Groups.AddToGroupAsync(connectionId, ChatHub.RoomGroup(room.Name));
 
-            var dto = new RoomDto(room.Name, room.Description, 0);
+            var dto = new RoomDto(room.Name, room.Description, 0, room.IsNsfw);
             await hub.Clients.All.SendAsync("RoomCreated", dto);
             return Results.Created($"/api/rooms/{room.Name}", dto);
         });

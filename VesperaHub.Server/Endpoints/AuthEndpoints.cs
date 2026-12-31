@@ -337,6 +337,22 @@ public static partial class AuthEndpoints
 
     private static string NormalizeEmail(string? email) => (email ?? "").Trim();
 
+    private static bool IsValidMinimumAge(DateOnly dateOfBirth, int minimumAge)
+    {
+        if (dateOfBirth == default) return false;
+        DateOnly today = DateOnly.FromDateTime(DateTime.UtcNow);
+        if (dateOfBirth > today) return false;
+        DateOnly oldestAllowed = today.AddYears(-120);
+        if (dateOfBirth < oldestAllowed) return false;
+        return dateOfBirth <= today.AddYears(-minimumAge);
+    }
+
+    private static bool IsAdultMinimum(DateTime? dateOfBirth, int minimumAge)
+    {
+        if (dateOfBirth is not DateTime dob) return false;
+        return IsValidMinimumAge(DateOnly.FromDateTime(dob), minimumAge);
+    }
+
     private static bool IsValidEmail(string? email)
     {
         if (string.IsNullOrWhiteSpace(email) || email.Length > 254)
