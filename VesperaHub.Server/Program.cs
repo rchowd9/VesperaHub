@@ -28,13 +28,9 @@ bool googleEnabled = !string.IsNullOrWhiteSpace(google["ClientId"]) &&
     !string.IsNullOrWhiteSpace(google["ClientSecret"]);
 
 // ---- Services ----
-// Resolve a relative SQLite path against the content root so the database location
-// doesn't depend on which folder the server was started from.
-var sqlite = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(
-    builder.Configuration.GetConnectionString("Default") ?? "Data Source=vesperahub.db");
-if (!Path.IsPathRooted(sqlite.DataSource) && sqlite.DataSource != ":memory:")
-    sqlite.DataSource = Path.Combine(builder.Environment.ContentRootPath, sqlite.DataSource);
-builder.Services.AddDbContext<VesperaDbContext>(o => o.UseSqlite(sqlite.ToString()));
+var connectionString = builder.Configuration.GetConnectionString("Default")
+    ?? "Host=localhost;Port=5432;Database=vesperahub;Username=vesperahub;Password=vesperahub_dev";
+builder.Services.AddDbContext<VesperaDbContext>(o => o.UseNpgsql(connectionString));
 
 builder.Services.AddSingleton<EncryptionService>();
 builder.Services.AddSingleton<MessageMapper>();
