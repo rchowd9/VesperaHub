@@ -1,6 +1,6 @@
 # VesperaHub
 
-A real-time chat app built with ASP.NET Core, SignalR and .NET 10. It has a browser UI and a console client, rooms and direct messages, replies, reactions, editing, file and image sharing, mentions, search and notifications. Messages are stored encrypted in SQLite.
+A real-time chat app built with ASP.NET Core, SignalR and .NET 10. It has a browser UI and a console client, rooms and direct messages, replies, reactions, editing, file and image sharing, mentions, search and notifications. Messages are stored encrypted in PostgreSQL.
 
 ## Features
 
@@ -38,7 +38,7 @@ A real-time chat app built with ASP.NET Core, SignalR and .NET 10. It has a brow
 - **Accounts:** passwords are hashed with PBKDF2-SHA256 (210,000 iterations, random salt). JWT authentication covers the API and the hub.
 - **Encryption at rest:** message content is stored with AES-256-GCM.
 - **Rate limiting:** login and register allow 10 requests per minute per IP, and chat actions are limited per user (bursts of 8, then 2 per second).
-- **Persistence:** SQLite through Entity Framework Core. Databases from earlier versions are upgraded automatically on startup, keeping existing accounts and messages.
+- **Persistence:** PostgreSQL through Entity Framework Core. The schema is created automatically on startup.
 - **Retention:** `MessageRetention:Days` controls the fixed retention period for new messages (1–365 days). Expired messages are cleaned up in the background.
 - **Safe uploads:** files get random 128-bit IDs. Only PNG, JPEG, GIF and WebP display inline; every other type, SVG included, downloads as a file.
 - **Console client** for rooms, DMs, history and search.
@@ -47,7 +47,7 @@ A real-time chat app built with ASP.NET Core, SignalR and .NET 10. It has a brow
 
 | Project | Description |
 |---|---|
-| `VesperaHub.Server` | ASP.NET Core app: REST API, SignalR hub, SQLite database and the web UI (`wwwroot`). |
+| `VesperaHub.Server` | ASP.NET Core app: REST API, SignalR hub, PostgreSQL database and the web UI (`wwwroot`). |
 | `VesperaHub.Client` | Console client for the same server. |
 
 ```
@@ -79,6 +79,7 @@ VesperaHub/
 ## Requirements
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- Docker or Podman Compose for the PostgreSQL database
 - A trusted HTTPS development certificate:
 
   ```bash
@@ -92,6 +93,7 @@ VesperaHub/
 Start the server:
 
 ```bash
+docker compose up -d postgres
 dotnet run --project VesperaHub.Server
 ```
 
@@ -187,13 +189,13 @@ Settings are in `VesperaHub.Server/appsettings.json`:
 | Key | Purpose |
 |---|---|
 | `Urls` | Address the server listens on (default `https://localhost:5001`) |
-| `ConnectionStrings:Default` | SQLite database file (default `vesperahub.db`) |
+| `ConnectionStrings:Default` | PostgreSQL connection string |
 | `Jwt:Key` | Token signing key (at least 32 characters) |
 | `Jwt:LifetimeHours` | How long a login lasts |
 | `Encryption:Key` | Base64-encoded 32-byte AES key for messages at rest |
 | `MessageRetention:Days` | Fixed message lifetime for new messages (default `7`, allowed `1`–`365`) |
 
-You can override any setting with environment variables, using `__` as the separator (for example `Jwt__Key`), or with `dotnet user-secrets`. To reset all data, stop the server and delete `vesperahub.db` and the `App_Data` folder.
+You can override any setting with environment variables, using `__` as the separator (for example `Jwt__Key`, `ConnectionStrings__Default`). To reset local data, run `docker compose down -v` and remove the `App_Data` folder.
 
 ## Troubleshooting
 

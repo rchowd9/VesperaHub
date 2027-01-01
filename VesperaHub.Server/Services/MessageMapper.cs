@@ -83,6 +83,6 @@ public sealed class MessageMapper(EncryptionService crypto)
         return text.Length <= SnippetLength ? text : text[..SnippetLength] + "…";
     }
 
-    // SQLite doesn't store DateTimeKind, so mark values read back as UTC.
+    // Database providers may return DateTime values without DateTimeKind metadata.
     private static DateTime AsUtc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
 }

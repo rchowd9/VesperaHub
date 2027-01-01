@@ -2,10 +2,7 @@
 bin/
 obj/
 
-# Local SQLite database and uploaded files
-*.db
-*.db-shm
-*.db-wal
+# Local uploaded files
 App_Data/
 
 # IDE / OS
